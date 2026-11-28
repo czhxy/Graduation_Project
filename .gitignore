@@ -46,3 +46,6 @@ desktop.ini
 # （阅读笔记与索引进 paper/05_文献/01_core 等目录）
 paper/05_文献/00_原文PDF/*
 !paper/05_文献/00_原文PDF/.gitkeep
+
+# 翻译候选原文 PDF：同样版权 + 体积，不进 git；正式备份在 Zotero / 网盘
+paper/01_文献翻译/*.pdf

@@ -1,0 +1,25 @@
+flowchart TD
+  A["输入图像 x<br/>224 x 224 x 3"] --> B["切块 16x16<br/>14x14 = 196 patches<br/>每块 16x16x3 = 768"]
+  B --> C["Patch Embedding<br/>E: 768 -> 768<br/>输出 196 x 768"]
+  C --> D["+ CLS token<br/>197 x 768"]
+  D --> E["+ 位置编码 E_pos<br/>197 x 768"]
+  E --> F["LN_pre<br/>197 x 768"]
+  F --> G["12 x Transformer Block<br/>每层输入/输出 197 x 768"]
+  G --> H["LN_post<br/>197 x 768"]
+  H --> I["取 CLS 位置<br/>768"]
+  I --> J["投影 proj<br/>768 -> 512<br/>I_e: 512 (L2 归一化)"]
+
+  G -. "展开 x12" .-> K["z: block 输入<br/>197 x 768"]
+  K --> L["LN1<br/>LayerNorm(768)"]
+  L --> M["MSA 12 头<br/>12 heads x 64<br/>A: 12 x 197 x 197<br/>输出 197 x 768"]
+  M --> N["+ ls1(MSA) 残差<br/>197 x 768"]
+  N --> O["LN2<br/>LayerNorm(768)"]
+  O --> P["MLP<br/>768 -> 3072 -> 768<br/>GELU; 输出 197 x 768"]
+  P --> Q["+ ls2(MLP) 残差<br/>z_next: 197 x 768"]
+
+  R["文本 tokens<br/>最多 76; BPE 49,152"] --> S["Text Transformer<br/>12 layers; 512 wide; 8 heads"]
+  S --> T["取 EOS<br/>512"]
+  T --> U["投影<br/>512 -> 512<br/>T_e: 512 (L2 归一化)"]
+
+  J --> V["零样本分类<br/>logits = I_e @ T_e.T<br/>softmax -> argmax"]
+  U --> V
