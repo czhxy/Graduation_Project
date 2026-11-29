@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
+import os
 import sys
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                    "docs", "任务书_Transform背景依赖分析与抑制研究.docx")
+                    "docs", "任务书 Transformer大模型图像分类中的背景依赖分析与抑制研究.docx")
 doc = Document(path)
 
 def iter_block_items(parent):

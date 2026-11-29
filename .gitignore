@@ -22,6 +22,9 @@ __pycache__/
 env/
 .ipynb_checkpoints/
 
+# 第三方代码（如 LTC 官方仓库）：按本地部署说明记录的 commit 复现，不纳入本项目仓库
+third_party/
+
 # 编辑器 / 系统
 .vscode/settings.json
 .idea/
