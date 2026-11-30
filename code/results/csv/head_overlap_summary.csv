@@ -1,0 +1,11 @@
+metric,key,value,detail
+spearman,neg,-0.8120,144 头两方向 score_cont
+spearman,bg,0.5036,144 头两方向背景方向分
+topk_neg,k=5,inter=0;union=10;jaccard=0.000,无共有
+topk_neg,k=10,inter=1;union=19;jaccard=0.053,"共有=[(9, 7)]"
+topk_neg,k=20,inter=1;union=39;jaccard=0.026,"共有=[(9, 7)]"
+topk_bg,k=5,inter=2;union=8;jaccard=0.250,"共有=[(9, 7), (11, 3)]"
+topk_bg,k=10,inter=4;union=16;jaccard=0.250,"共有=[(6, 11), (9, 7), (11, 1), (11, 3)]"
+topk_bg,k=20,inter=10;union=30;jaccard=0.333,"共有=[(0, 5), (1, 2), (4, 2), (5, 2), (6, 6), (6, 11), (9, 7), (11, 1), (11, 3), (11, 9)]"
+membership_neg,top-10,both=1;water_only=9;land_only=9,"both=[(9, 7)]"
+ltc_compare,top-3+top-3,"多出=[(2, 3), (5, 10), (10, 0), (11, 11)];少了=[(9, 6)]","LTC=[(9, 6), (11, 3), (11, 9)]"
