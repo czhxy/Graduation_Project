@@ -90,13 +90,22 @@ def main():
     ap.add_argument("--config", default=str(CONFIG))
     ap.add_argument("--split", default="val", choices=["val", "test"])
     ap.add_argument("--allow-test", action="store_true")
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--prompt-template", default=None,
+                    help="覆盖 base.yaml 的 prompt_template，如 'A photo of a {class}'")
+    ap.add_argument("--run-tag", default="", help="run_id 后缀，如 laion")
     args = ap.parse_args()
     if args.split == "test" and not args.allow_test:
         raise SystemExit("按项目纪律，S46 基线冻结前不做 test 换景评分；确需请加 --allow-test")
 
     t_all = time.time()
     cfg = read_config(args.config)
+    if args.prompt_template:
+        cfg["prompt_template"] = args.prompt_template
     run_id = f"{datetime.now():%Y%m%d}_swap_score_{args.split}_seed{cfg['seed']}"
+    if args.run_tag:
+        run_id += f"_{args.run_tag}"
     qc_rows = load_qc(args.split)
     log("=" * 78)
     log(f"S50 换景分数 · split={args.split} · n={len(qc_rows)}")
@@ -110,8 +119,15 @@ def main():
     torch.manual_seed(cfg["seed"])
     device = torch.device("cuda" if (torch.cuda.is_available() and cfg["device"] in ("auto", "cuda"))
                           else "cpu")
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]), device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+    else:
+        # LAION 权重走 HuggingFace 默认缓存，避免重新联网下载到 data/weights。
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -122,7 +138,7 @@ def main():
     transform = image_transform(224, is_train=False,
                                 mean=open_clip.OPENAI_DATASET_MEAN,
                                 std=open_clip.OPENAI_DATASET_STD)
-    log(f"[1] 模型 {cfg['model_name']} | 提示：{prompts} | 设备 {device}")
+    log(f"[1] 模型 {cfg['model_name']} | pretrained={args.pretrained} | 提示：{prompts} | 设备 {device}")
 
     summary_rows, detail_rows = [], []
     for direction in ("to_water", "to_land"):
@@ -195,9 +211,12 @@ def main():
         log(f"    准确率：原图 {orig_ok / n:.4f} → 换景 {swap_ok / n:.4f}")
 
     # ---------- 落盘（按 split 合并，保留另一 split 的旧行） ----------
+    # 有 --run-tag 时写 swap_score_<tag>.csv / swap_score_detail_<tag>.csv，
+    # 避免 LAION 结果覆盖 OpenAI 的 swap_score.csv。
     CSV_DIR.mkdir(parents=True, exist_ok=True)
-    score_path = CSV_DIR / "swap_score.csv"
-    detail_path = CSV_DIR / "swap_score_detail.csv"
+    suffix = f"_{args.run_tag}" if args.run_tag else ""
+    score_path = CSV_DIR / f"swap_score{suffix}.csv"
+    detail_path = CSV_DIR / f"swap_score_detail{suffix}.csv"
 
     old_summary = []
     if score_path.exists():
@@ -214,15 +233,17 @@ def main():
     with open(detail_path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(detail_rows[0].keys()))
         w.writeheader(); w.writerows(old_detail + detail_rows)
-    log(f"\n[2] 已写入 swap_score.csv（{len(old_summary) + len(summary_rows)} 行）与 "
-        f"swap_score_detail.csv（{len(old_detail) + len(detail_rows)} 行）")
+    log(f"\n[2] 已写入 {score_path.name}（{len(old_summary) + len(summary_rows)} 行）与 "
+        f"{detail_path.name}（{len(old_detail) + len(detail_rows)} 行）")
 
     if len(summary_rows) == 2:
         a, b = summary_rows
         log("\n[3] 解读")
         log(f"    {a['direction']} Δ={a['delta_margin']}，{b['direction']} Δ={b['delta_margin']}："
             "Δ 越大说明换背景后正确类别优势掉得越多，该方向捷径越强。")
-        log("    与 B2 的观察对照：两类捷径不对称（陆地捷径错误率远高于水面捷径）。")
+        stronger = "to_land（陆地）" if float(b["delta_margin"]) > float(a["delta_margin"]) else "to_water（水面）"
+        log(f"    本次 Δ 更大的是 {stronger} 方向；是否“不对称”要看两者差值与翻转率，"
+            "不要直接套用 OpenAI 版的旧结论。")
 
     log_path = cfg["logs_dir"] / f"swap_score_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)

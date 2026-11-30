@@ -108,11 +108,16 @@ def main():
     ap.add_argument("--config", default=str(CONFIG))
     ap.add_argument("--split", default="val", choices=["train", "val", "test"],
                     help="默认 val；S46 之前不要用 test")
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--run-tag", default="", help="run_id 后缀，如 laion")
     args = ap.parse_args()
 
     t_all = time.time()
     cfg = read_config(args.config)
     run_id = f"{datetime.now():%Y%m%d}_bg_probe_{args.split}_seed{cfg['seed']}"
+    if args.run_tag:
+        run_id += f"_{args.run_tag}"
 
     log("=" * 78)
     log("B3 背景识别探针基线（B1 原图 / B2 去前景）")
@@ -120,7 +125,7 @@ def main():
     log(f"[0] run_id = {run_id}")
     log(f"    数据：{cfg['data_root']} | split={args.split}")
     log(f"    提示词：water={cfg['prompt_water']!r} | land={cfg['prompt_land']!r}")
-    log(f"    模型：{cfg['model_name']}（OpenAI 权重，冻结，fp32）")
+    log(f"    模型：{cfg['model_name']}（pretrained={args.pretrained}，冻结，fp32）")
 
     # ---------- 1. 设备与模型 ----------
     import torch
@@ -133,14 +138,23 @@ def main():
     log(f"[1] 设备：{device}")
 
     weight_file = cfg["weights_dir"] / "ViT-B-16.pt"
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+        weight_desc = f"{weight_file.name}（{weight_file.stat().st_size:,} bytes）"
+    else:
+        # LAION 权重走 HuggingFace 默认缓存（C:\Users\cz\.cache\huggingface），
+        # 不要再指向 data/weights，否则会重新联网下载。
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
+        weight_desc = f"pretrained={args.pretrained}"
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
     assert sum(p.requires_grad for p in model.parameters()) == 0
-    log(f"[2] 权重：{weight_file.name}（{weight_file.stat().st_size:,} bytes），可训练参数 0 ✅")
+    log(f"[2] 权重：{weight_desc}，可训练参数 0 ✅")
 
     pre = image_transform(cfg["image_size"], is_train=False,
                           mean=open_clip.OPENAI_DATASET_MEAN,

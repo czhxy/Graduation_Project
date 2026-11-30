@@ -1,0 +1,9 @@
+﻿split,group,n,n_error,error_rate,avg_margin,error_dirs
+val,waterbird_on_water,133,14,0.1053,0.0296,waterbird->landbird:14
+val,waterbird_on_land,133,59,0.4436,0.0036,waterbird->landbird:59
+val,landbird_on_land,467,20,0.0428,-0.0324,landbird->waterbird:20
+val,landbird_on_water,466,185,0.397,-0.0049,landbird->waterbird:185
+test,waterbird_on_water,642,70,0.109,0.0308,waterbird->landbird:70
+test,waterbird_on_land,642,264,0.4112,0.0053,waterbird->landbird:264
+test,landbird_on_land,2255,160,0.071,-0.0313,landbird->waterbird:160
+test,landbird_on_water,2255,928,0.4115,-0.004,landbird->waterbird:928

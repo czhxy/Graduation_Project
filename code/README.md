@@ -58,8 +58,16 @@ scripts/
 ├── 32_w8_water_heads.py      # W8/S57：水面捷径头交付物（heads_water.csv、热力图、LTC 对照）
 ├── 33_w9_overlap.py          # W9/S58–S59：陆地捷径 + 重合分析（Spearman/三类/LTC 对照）
 ├── 34_w10_single_head_check.py # W10/S62：单头/小组体检（1/3/10 头，需释放内存后跑）
-└── 35_w10_m3_checklist.py    # W10/S64：M3 六项自检 + 四条链路（纯 CPU 小 MHA）
+├── 35_w10_m3_checklist.py    # W10/S64：M3 六项自检 + 四条链路（纯 CPU 小 MHA）
+├── 40_ltc_laion_repro.py     # LAION 官方 LTC 复刻（MA+KI；val 调参，test 按登记一次）
+├── 41_ki_val_sweep.py        # KI 目标头 × accept_no 的 val 扫描
+├── 42_w04_laion_baseline_from_pkl.py # W04 第 4 节 LAION 基线/四组/误差（读 pkl）
+└── 43_plot_w04_laion.py      # W04 LAION 四张图（基线/B1B2/换景/LTC+KI）
 ```
+
+> **LAION 结果命名**：LAION 专用文件统一带 `laion` 标识（`laion_*.csv`、`w04_laion_*.csv`、
+> `swap_score_laion.csv`、`fig_w04_laion_*.png`）；OpenAI 旧文件保持原名、不被覆盖。
+> LAION pkl 在 `third_party/CLIP_LTC/output_dir_laion/`，不进 git。
 
 > 一键复现入口：`code/run_all.py`（`--list` 看步骤、默认 dry-run、`--check` 查产物；
 > test 步骤需 `--include-test`）。单元测试：`code/tests/test_union_rules.py`、

@@ -25,6 +25,9 @@
 └── tab_4-2_main_results.csv     # 表号与论文一致
 ```
 
+> **LAION 复刻图**统一前缀 `fig_w04_laion_`（如 `fig_w04_laion_baseline.png`），
+> 与 OpenAI 旧图并存、不覆盖；对应 markdown 报告在 `00_开题/W04_LAION+KI_复刻结果_2026-11-30.md`。
+
 ## 四条规矩
 
 1. **图表名带论文编号**（`fig_4-5_...`），否则写论文时你会找不到哪张图是哪个。
