@@ -177,3 +177,18 @@ if isinstance(l, (VisionTransformer, VisionTransformerEdit)):
 - **官方默认 LAION 权重**：已单独测试 4 张 val 图，`laion2b_s34b_b88k` 下载/加载成功，`LAION_SMOKE_OK`，149.6M 参数；首次下载经 HF，遇到一次 SSL 证书重试后成功。
 - **`main_bg.py`**：冒烟已跑通；完整 train/val + test 流程未跑（需要完整 pkl）。
 - 完整 `compute_prs.py`（train 4,795 + test 5,794）在 8GB 上按 batch 1 预计约 50 分钟、pkl 约 4GB；需要时再跑。
+
+### 7.4 2026-11-29 全量复现状态（下次续跑必读）
+
+**已完成**
+- `compute_prs.py` 已把 `model_pretrained_dict['ViT-B-16']` 改为 `'openai'`；
+- **val 全量** 1,199 张 PRS 完成：`output_dir/binary_waterbirds/ViT-B-16_val.pkl`（368 MB）；
+- pkl 内 `classifier` 已换成本项目任务书 prompt 的文本向量（`_classifier_task_prompt.npy`，512×2）；替换后 val 基线 79.32% / WGA 21.05%，与 B0 完全一致；
+- 稳定性设置：`OMP_NUM_THREADS=1`、`PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:64`、`--batch_size 1 --num_workers 0`。
+
+**未完成 / 已知问题**
+- ~~train pkl 保存 OOM~~ → **2026-11-30 已修复**：`compute_prs.py` 改为预分配 `np.empty((N,)+shape)` 并逐 batch 填入，train 重跑成功，25:12（3.17 it/s），`ViT-B-16.pkl` 1.5 GB，形状 `(4795,12,12,512)` / `(4795,13,512)`，全部 finite。
+- **test** 5,794 张已完成（32:35，1.86 GB）。
+- 选头与评估用 `code/scripts/18_ltc_repro_eval.py --select-split train --splits val test --classifier-npy _classifier_task_prompt.npy`；结果：train 选 3 头 `[(11,3),(11,9),(9,6)]`；val baseline 79.32/21.05 → LTC 80.98/25.56；test baseline 79.39/23.52 → LTC 81.50/28.82；随机同 k 更低。结果在 `code/results/csv/ltc_repro.csv`。
+
+**状态**：LTC 全量复现完成（2026-11-30）。

@@ -1,0 +1,2 @@
+split,n,overall_acc_csv,overall_acc_independent,wga_csv,max_group_diff,pred_mismatch,score_mismatch,weights_sha256,prompt,seed,result
+test,5794,0.794270,0.794270,0.235202,4.92e-07,0,0,5806e77cd80f8b59890b7e101eabd078d9fb84e6937f9e85e4ecb61988df416f,a photo of a landbird. | a photo of a waterbird.,42,PASS

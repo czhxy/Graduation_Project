@@ -1,0 +1,5 @@
+direction,split,n,delta_margin,flip_rate,orig_acc,swap_acc,n_orig_correct,flip_rate_orig_correct,mean_margin_original,mean_margin_swap,model,prompt,note
+to_water,test,40,0.014824,0.100000,0.975000,0.900000,39,0.102564,0.036684,0.021860,ViT-B-16,a photo of a landbird. | a photo of a waterbird.,Δ=原图 margin − 换景 margin；翻转率=换景后判成背景一致类别的比例
+to_land,test,40,0.011630,0.800000,0.525000,0.200000,21,0.666667,0.000060,-0.011571,ViT-B-16,a photo of a landbird. | a photo of a waterbird.,Δ=原图 margin − 换景 margin；翻转率=换景后判成背景一致类别的比例
+to_water,val,40,0.015160,0.125000,0.950000,0.875000,38,0.105263,0.029241,0.014081,ViT-B-16,a photo of a landbird. | a photo of a waterbird.,Δ=原图 margin − 换景 margin；翻转率=换景后判成背景一致类别的比例
+to_land,val,40,0.016451,0.900000,0.550000,0.100000,22,0.909091,0.000588,-0.015863,ViT-B-16,a photo of a landbird. | a photo of a waterbird.,Δ=原图 margin − 换景 margin；翻转率=换景后判成背景一致类别的比例

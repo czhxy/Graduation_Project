@@ -1,0 +1,2 @@
+run_id,timestamp,split,n_total,overall_acc,acc_waterbird_on_water,acc_waterbird_on_land,acc_landbird_on_land,acc_landbird_on_water,wga,model,image_size,prompt_template,batch_size,elapsed_s
+20261129_b0_zeroshot_test_seed42,2026-11-29T20:50:35,test,5794,0.794270,0.570093,0.235202,0.985809,0.825721,0.235202,ViT-B-16,224,a photo of a {class}.,32,90.5

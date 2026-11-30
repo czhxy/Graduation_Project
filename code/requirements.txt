@@ -24,6 +24,7 @@ pandas>=2.0,<3.0
 scikit-learn>=1.3,<1.6
 Pillow>=10.0
 opencv-python>=4.8      # 换景 donor 的 inpaint 修补、掩码羽化
+simple-lama-inpainting==0.1.2  # S48 换景 donor 去鸟；首次运行自动下载 big-lama.pt（约 196MB）
 
 # ---- 可视化与工具 ----
 matplotlib>=3.7,<3.10

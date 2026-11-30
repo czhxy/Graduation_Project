@@ -2,6 +2,8 @@
 """生成 06_进度追踪表.xlsx"""
 import sys, os
 from datetime import date, timedelta
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plan_spec as S
 
@@ -18,23 +20,82 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 TOTAL_TASKS = sum(len(w[3]) for w in S.WEEKS)   # 任务总数（从 WEEKS 现算，不硬编码）
 LAST_TASK_ROW = TOTAL_TASKS + 1                 # 任务清单最后一行（第 1 行是表头）
 
-# ------------------------------------------------------------------ 已完成状态保留
-# 结构：{任务 ID: (状态, 完成日期, 备注)}。
+# ------------------------------------------------------------------ 任务状态回填
+# 结构：{任务 ID: (状态, 日期, 备注)}；未列出的任务默认「未开始」。
+# 状态取值与 ② 任务清单 I 列下拉一致：未开始 / 进行中 / 已完成 / 受阻 / 已取消。
 # 任务 ID 按 plan_spec.WEEKS 的**当前**顺序编号（W01 有 10 条、W02 有 5 条），
 # 周计划一旦重排，ID 与内容的对应关系就会变；脚本末尾会打印实际写入的任务原文，
 # 若 ID 对不上，请按「备注 → 任务内容」匹配后修改这里的 key，而不是手改 xlsx。
 #
-# 2026-11-24 核对：原清单里的 W01-8 备注是「Waterbirds 官方包已下载校验」，
-# 但新版 W01 的第 8 条是「下载 CLIP ViT-B/16 权重」，Waterbirds 下载是第 9 条，
-# 故此处 key 改为 W01-9（其余 6 条 ID 与内容一致）。
-DONE = {
+# 2026-11-30 周检：按 进度.md §2.1 / docs/11 的实际完成情况统一回填。
+STATUS = {
+    # ---- W01 环境与数据（均已提前完成）----
     "W01-1": ("已完成", date(2026, 11, 24), "预修复盘：ML 概念"),
     "W01-2": ("已完成", date(2026, 11, 24), "预修复盘：numpy/matplotlib"),
     "W01-3": ("已完成", date(2026, 11, 24), "预修复盘：nn.Module/DataLoader/前向"),
     "W01-4": ("已完成", date(2026, 11, 24), "预修复盘：autograd/no_grad"),
     "W01-5": ("已完成", date(2026, 11, 15), "Anaconda 已有，conda 可用；.condarc 归入 W01-6"),
+    "W01-6": ("已完成", date(2026, 11, 24), ".condarc 清华镜像；clipbg 环境 S07 PASS"),
+    "W01-7": ("已完成", date(2026, 11, 25), "S21/S22 forward hook 抓层输出并拆 12 头"),
+    "W01-8": ("已完成", date(2026, 11, 24), "CLIP ViT-B/16 权重 149.6M；单图零样本跑通"),
     "W01-9": ("已完成", date(2026, 11, 24), "Waterbirds 官方包已下载校验"),
+    "W01-10": ("已完成", date(2026, 11, 24), "metadata 四组核对：val 133/133/467/466"),
+    # ---- W02 原理精读与统计（提前完成；翻译选文待导师确认）----
+    "W02-1": ("已完成", date(2026, 11, 24), "ViT 精读 + 张量流图 S25"),
+    "W02-2": ("已完成", date(2026, 11, 29), "CLIP 精读 S26：全文 §1-§3.3 + 30 题自测"),
+    "W02-3": ("已完成", date(2026, 11, 29), "S34 GroupDRO/Waterbirds + WGA"),
     "W02-4": ("已完成", date(2026, 11, 24), "四组统计：1057/56/3498/184 等"),
+    "W02-5": ("进行中", None, "候选 TextSpan（已下载）；待 12-01 导师确认"),
+    # ---- W03 开题周（进行中）----
+    "W03-2": ("进行中", None, "LTC 官方代码 + 本数据全量复现完成（11-30）；笔记待写"),
+    "W03-4": ("进行中", None, "开题报告按新方案起草；12-30 硬截止待导师确认"),
+    "W03-5": ("进行中", None, "技术路线图 11-30 完成；翻译待确认；答辩日期待定"),
+    # ---- W04 基线冻结（全部提前完成）----
+    "W04-1": ("已完成", date(2026, 11, 29), "src/data/waterbirds.py；自检 6/6"),
+    "W04-2": ("已完成", date(2026, 11, 29), "src/eval/zeroshot.py 零样本接口"),
+    "W04-3": ("已完成", date(2026, 11, 29), "val 1199：79.32% / WGA 21.05%"),
+    "W04-4": ("已完成", date(2026, 11, 29), "test 5794：79.43% / WGA 23.52%；独立复算一致"),
+    # ---- W05 掩码与换景（B3 独立场景待数据）----
+    "W05-1": ("已完成", date(2026, 11, 25), "CUB 掩码 11,788 个，缺失 0"),
+    "W05-2": ("已完成", date(2026, 11, 29), "同前景换景两方向，val+test 各 40/方向（LaMa）"),
+    "W05-3": ("已完成", date(2026, 11, 29), "自动 QC 160/160；前景 maxdiff=0"),
+    "W05-4": ("已完成", date(2026, 11, 29), "换景分数：val Δ+0.0152/+0.0165；test +0.0148/+0.0116"),
+    "W05-5": ("进行中", None, "B1 66.89% / B2 65.22%；B3 独立场景待导师确认数据"),
+    # ---- W06 诊断与 M2（误差分析、诊断报告已完成；M2 汇报待 12-01）----
+    "W06-1": ("已完成", date(2026, 11, 29), "陆地捷径错误 78.9% vs 水面 16.3%"),
+    "W06-2": ("已完成", date(2026, 11, 29), "8 例捷径 + 12 例四组案例图"),
+    "W06-4": ("已完成", date(2026, 11, 30), "M2 诊断报告 v1.0 已写"),
+    "W06-5": ("进行中", None, "12-01 向导师汇报 M2"),
+    # ---- W07 LTC 评分复现（PRS/144 头表已完成；公式手推未写）----
+    "W07-1": ("已完成", date(2026, 11, 30), "LTC 官方 PRS 全量复现 + B4 分解 demo"),
+    "W07-3": ("已完成", date(2026, 11, 30), "负组对比 144 头评分表（score_cont/score_ltc）"),
+    "W07-4": ("已完成", date(2026, 11, 30), "样本数/标签/prompt/γ 均记录在 CSV"),
+    # ---- W08 水面捷径头定位（已完成；论文原始头对照待补）----
+    "W08-1": ("已完成", date(2026, 11, 30), "负组按判对/判错分 NW/NC"),
+    "W08-2": ("已完成", date(2026, 11, 30), "σ 对比评分 + γ/top-k，P_S^water 候选"),
+    "W08-3": ("已完成", date(2026, 11, 30), "热力图 + Top-k 条形图 + Spearman 0.999"),
+    "W08-4": ("进行中", None, "已对照 LTC 复现 3 头；论文原始头编号未逐一对"),
+    # ---- W09 陆地捷径头定位 + 重合（已完成；排序相关未算）----
+    "W09-1": ("已完成", date(2026, 11, 30), "同流程得 P_S^land 候选"),
+    "W09-2": ("进行中", None, "交集/并集/Jaccard 已算；两组排序相关未单独算"),
+    "W09-3": ("已完成", date(2026, 11, 30), "两方向重叠图 + 三类统计"),
+    "W09-4": ("已完成", date(2026, 11, 30), "与 LTC 3 头对照表"),
+    # ---- W10 抑制实现 + 验证集选方案（实现/扫 k 已完成）----
+    "W10-1": ("已完成", date(2026, 11, 30), "mean/zero/scale + 三项一致性自检"),
+    "W10-2": ("已完成", date(2026, 11, 30), "单独/并集/LTC/随机 四类抑制"),
+    "W10-3": ("已完成", date(2026, 11, 30), "val 扫 k=1/2/3/5，定 k=2"),
+    "W10-4": ("进行中", None, "已做 LTC 3 头与 6 组体检；逐头单头体检未做"),
+    "W10-5": ("进行中", None, "M3 自检大部分覆盖；M3 里程碑未正式过"),
+    # ---- W11 测试集主实验（已按一次冻结方案评测；缺哈希/耗时字段）----
+    "W11-1": ("已完成", date(2026, 11, 30), "val 定 k=2，test 只评一次"),
+    "W11-2": ("已完成", date(2026, 11, 30), "6 组全跑（含随机 3 种子）"),
+    "W11-3": ("已完成", date(2026, 11, 30), "总体/四组/WGA 记录；并集与 LTC 同 k"),
+    "W11-4": ("进行中", None, "有 run_id/k/heads/seed；缺头集合哈希与耗时"),
+    # ---- W12 换景/背景识别复评（B3 待数据）----
+    "W12-1": ("已完成", date(2026, 11, 30), "6 组两方向换景复评（val+test）"),
+    "W12-2": ("进行中", None, "B1/B2 已完成；B3 独立场景待数据"),
+    "W12-3": ("已完成", date(2026, 11, 30), "收益/代价分析（换景+背景识别）"),
+    "W12-4": ("已完成", date(2026, 11, 30), "分方向收益/代价表"),
 }
 
 # ------------------------------------------------------------------ 样式常量
@@ -238,8 +299,8 @@ for w, pid, theme, tasks, deliver in S.WEEKS:
     mon, sun = S.week_range(w)
     for ti, task in enumerate(tasks, 1):
         tid = f"W{w:02d}-{ti}"
-        status, done_date, note = DONE.get(tid, ("未开始", None, None))
-        if tid in DONE:
+        status, done_date, note = STATUS.get(tid, ("未开始", None, None))
+        if tid in STATUS:
             applied_done[tid] = task
         vals = [tid, w, phase_name, mon, sun, theme, task, deliver, status, done_date, note]
         fill_row(ws2, r, vals, aligns="cclllllcccl", band=(r % 2 == 0))
@@ -251,15 +312,18 @@ for w, pid, theme, tasks, deliver in S.WEEKS:
         r += 1
 last2 = r - 1
 
-# 自查：DONE 里的 ID 必须都能在新版 WEEKS 里找到；并打印实际写入的任务原文，
+# 自查：STATUS 里的 ID 必须都能在新版 WEEKS 里找到；并打印实际写入的任务原文，
 # 方便人工核对「备注 ↔ 任务内容」是否对得上（ID 重排后尤其要看的这一步）。
-missing = sorted(set(DONE) - set(applied_done))
+missing = sorted(set(STATUS) - set(applied_done))
 if missing:
-    raise SystemExit("DONE 中这些任务 ID 在新版 plan_spec.WEEKS 里不存在：" + "、".join(missing))
+    raise SystemExit("STATUS 中这些任务 ID 在新版 plan_spec.WEEKS 里不存在：" + "、".join(missing))
 print("任务总数：%d（任务清单第 2~%d 行）" % (TOTAL_TASKS, last2))
-print("已完成状态保留 %d 条：" % len(applied_done))
+print("状态回填 %d 条（已完成 %d / 进行中 %d）：" % (
+    len(applied_done),
+    sum(1 for v in STATUS.values() if v[0] == "已完成"),
+    sum(1 for v in STATUS.values() if v[0] == "进行中")))
 for tid in sorted(applied_done):
-    print("  %-6s %s | %s" % (tid, applied_done[tid], DONE[tid][2]))
+    print("  %-6s %-4s %s | %s" % (tid, STATUS[tid][0], applied_done[tid], STATUS[tid][2]))
 
 # 数据验证：状态下拉
 dv = DataValidation(type="list",
@@ -402,10 +466,14 @@ ws5 = wb.create_sheet("⑤ 里程碑")
 ws5.sheet_properties.tabColor = "C00000"
 head_row(ws5, 1, ["编号", "名称", "周次", "计划周起始", "达成标准", "状态", "实际完成日", "差距分析"],
          widths=[8, 16, 8, 14, 52, 10, 14, 26], height=30)
+MILESTONE_STATUS = {
+    "M1": ("进行中", None),      # 开题准备中（开题报告/翻译/路线图）
+}
 r = 2
 for m in S.MILESTONES:
     mon, _ = S.week_range(m[2])
-    fill_row(ws5, r, [m[0], m[1], f"W{m[2]}", mon, m[3], "未开始", None, None],
+    m_status, m_done = MILESTONE_STATUS.get(m[0], ("未开始", None))
+    fill_row(ws5, r, [m[0], m[1], f"W{m[2]}", mon, m[3], m_status, m_done, None],
              aligns="cclclcll", band=(r % 2 == 0))
     ws5.cell(row=r, column=4).number_format = "yyyy-mm-dd"
     ws5.cell(row=r, column=7).number_format = "yyyy-mm-dd"
@@ -425,10 +493,18 @@ ws6 = wb.create_sheet("⑥ 文献阅读")
 ws6.sheet_properties.tabColor = "7030A0"
 head_row(ws6, 1, ["编号", "简称", "题目", "出处", "优先级", "计划周次", "状态", "笔记文件", "完成日期"],
          widths=[6, 18, 62, 22, 12, 10, 10, 24, 12], height=30)
+# 文献阅读状态（按 short 匹配；2026-11-30 周检回填）
+LIT_STATUS = {
+    "ViT": ("已读完", date(2026, 11, 24)),
+    "CLIP": ("已做笔记", date(2026, 11, 29)),
+    "GroupDRO / Waterbirds": ("已做笔记", date(2026, 11, 29)),
+    "LTC": ("精读中", None),
+}
 r = 2
 for lit in S.LITERATURE:
+    lit_status, lit_done = LIT_STATUS.get(lit["short"], ("未开始", None))
     fill_row(ws6, r, [lit["no"], lit["short"], lit["title"], lit["venue"], lit["prio"],
-                      lit["when"], "未开始", None, None],
+                      lit["when"], lit_status, None, lit_done],
              aligns="clcllcll", band=(r % 2 == 0))
     ws6.row_dimensions[r].height = 30
     if lit["kind"] == "core":
@@ -459,8 +535,49 @@ EXP_HEADERS = ["实验ID", "日期", "实验名称", "关键配置", "k", "头�
 EXP_WIDTHS = [12, 12, 26, 34, 6, 22, 9, 9, 12, 12, 12, 12, 12, 8, 30, 14, 24]
 ws7.merge_cells("A1:Q1")
 head_row(ws7, 2, EXP_HEADERS, widths=EXP_WIDTHS, height=32)
+# 已完成的实验（2026-11-30 周检回填；数字均可在 code/results/csv/ 对应行溯源）
+EXPERIMENTS = [
+    ["B0-val", date(2026, 11, 29), "零样本基线(val)", "OpenAI ViT-B/16, fp32, bs32",
+     "0", "—", "79.32%", "21.05%", "", "", "", "", "", 42,
+     "csv/baseline_val.csv", "figures/b0/", "四组 55.64/21.05/98.29/83.69"],
+    ["B0-test", date(2026, 11, 29), "零样本基线(test)", "同上",
+     "0", "—", "79.43%", "23.52%", "", "", "", "", "", 42,
+     "csv/baseline_test.csv", "—", "独立脚本复算一致（pred 不一致 0）"],
+    ["B2", date(2026, 11, 29), "四组误差分析", "全量 val",
+     "—", "—", "", "", "", "", "", "", "", 42,
+     "csv/error_by_group.csv", "figures/b2/", "陆地捷径错误 78.9% vs 水面 16.3%"],
+    ["B3", date(2026, 11, 29), "背景识别 B1/B2", "water/land 固定 prompt",
+     "—", "—", "", "", "", "", "66.89%", "65.22%", "待补", 42,
+     "csv/bg_probe.csv", "—", "水面侧 36.9/32.6；探针强 land 偏置；B3 待数据"],
+    ["S50-val", date(2026, 11, 29), "换景分数(val)", "LaMa，40 张/方向",
+     "—", "—", "", "", "+0.0152 (翻12.5%)", "+0.0165 (翻90.0%)", "", "", "", 42,
+     "csv/swap_score.csv", "—", "Δ = 原图 margin − 换景 margin"],
+    ["S50-test", date(2026, 11, 29), "换景分数(test)", "同上",
+     "—", "—", "", "", "+0.0148 (翻10.0%)", "+0.0116 (翻80.0%)", "", "", "", 42,
+     "csv/swap_score.csv", "—", "原图判对样本中 10.3% vs 66.7% 翻转"],
+    ["LTC-val", date(2026, 11, 30), "LTC mean ablation(val)", "OpenAI ViT-B/16；train 选头",
+     "3", "L11H3, L11H9, L9H6", "80.98%", "25.56%", "", "", "", "", "", 42,
+     "csv/ltc_repro.csv", "figures/ltc/", "随机同 k：79.29/21.30"],
+    ["LTC-test", date(2026, 11, 30), "LTC mean ablation(test)", "固定 val 选出的 3 头",
+     "3", "L11H3, L11H9, L9H6", "81.50%", "28.82%", "", "", "", "", "", 42,
+     "csv/ltc_repro.csv", "—", "随机同 k：79.41/22.90"],
+    ["B4", date(2026, 11, 30), "TextSpan 式头评分 demo", "200 张 val 均衡；PRS 分解",
+     "—", "—", "", "", "", "", "", "", "", 42,
+     "csv/head_scores_demo.csv", "figures/b4/", "非最终 P_S；闭合误差 4e-7"],
+]
+
 EXP_BLANK_ROWS = 50        # 空行数（至少 50）
-for r in range(3, 3 + EXP_BLANK_ROWS):
+r = 3
+for exp in EXPERIMENTS:
+    for cc, v in enumerate(exp, 1):
+        cell = ws7.cell(row=r, column=cc, value=v)
+        cell.border = BORDER
+        cell.font = F_BODY
+        cell.alignment = AL_L if cc in (3, 4, 6, 15, 17) else AL_C
+    ws7.cell(row=r, column=2).number_format = "yyyy-mm-dd"
+    ws7.row_dimensions[r].height = 30
+    r += 1
+for r in range(r, r + EXP_BLANK_ROWS):
     for cc in range(1, len(EXP_HEADERS) + 1):
         cell = ws7.cell(row=r, column=cc)
         cell.border = BORDER
@@ -478,11 +595,20 @@ ws8["A1"] = "每周复盘与导师汇报（每周日填，5 行以内发给导�
 ws8["A1"].font = Font(name="微软雅黑", size=12, bold=True, color=C_HEAD)
 head_row(ws8, 3, ["周次", "本周完成", "遇到的问题", "是否已求助", "下周计划", "导师反馈"],
          widths=[8, 40, 34, 12, 34, 30], height=28)
+WEEKLY_NOTES = {
+    1: ("环境/数据/冒烟（S07 PASS、Waterbirds 11,788、CLIP 权重）；S23–S26 注意力→CLIP 笔记；"
+        "S34 GroupDRO+WGA；B0 val/test 基线；B2 误差分析；B1 Dataset；B3 背景识别 B1/B2；"
+        "B5/S48–S50 换景（LaMa，val+test）；LTC 全量复现；B4 头评分 demo；技术路线图",
+        "LTC PRS 初版 OOM（已改预分配数组）；TELEA inpaint 灰块（S48 换 LaMa）；B3 数据未定",
+        "否",
+        "12-01 导师 4+2 问题并回写 §4/§6；TextSpan 精读；开题报告 v0；翻译（待确认）；周检归档"),
+}
 r = 4
 for w in range(1, S.TOTAL_WEEKS + 1):
-    fill_row(ws8, r, [f"W{w}", None, None, "否", None, None],
+    done_txt, prob_txt, ask, next_txt = WEEKLY_NOTES.get(w, (None, None, "否", None))
+    fill_row(ws8, r, [f"W{w}", done_txt, prob_txt, ask, next_txt, None],
              aligns="clllll", band=(r % 2 == 0))
-    ws8.row_dimensions[r].height = 30
+    ws8.row_dimensions[r].height = 60 if w in WEEKLY_NOTES else 30
     r += 1
 dv8 = DataValidation(type="list", formula1='"否,已问导师,已问同门,已查资料"', allow_blank=True)
 ws8.add_data_validation(dv8)

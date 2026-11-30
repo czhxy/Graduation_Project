@@ -1,0 +1,11 @@
+run_id,source,split,direction,repeat,n_samples,spearman_vs_full,top3_overlap,top5_overlap,top10_overlap,note
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,water,1,3836,0.9990,3,5,9,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,land,1,3836,0.9972,3,5,9,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,water,2,3836,0.9984,3,5,9,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,land,2,3836,0.9973,3,5,10,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,water,3,3836,0.9989,3,5,9,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,land,3,3836,0.9974,3,5,9,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,water,4,3836,0.9986,3,4,9,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,land,4,3836,0.9978,3,5,9,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,water,5,3836,0.9988,3,5,10,重采样选头；rho 越接近 1 越稳定
+20261130_stability_bg_train_R5_f0.8_seed42,bg,train,land,5,3836,0.9981,3,5,9,重采样选头；rho 越接近 1 越稳定

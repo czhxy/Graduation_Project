@@ -7,12 +7,16 @@ data/weights/*
 !data/weights/.gitkeep
 data/cache/*
 !data/cache/.gitkeep
+# 处理后的数据（换景样本、pilot 图等，可由脚本重新生成）
+data/processed/*
+!data/processed/.gitkeep
 
 # 实验结果：日志与图片不追踪，csv 追踪（论文数字的唯一来源）
 code/results/logs/*
 !code/results/logs/.gitkeep
 code/results/figures/*
 !code/results/figures/.gitkeep
+code/results/cache/
 
 # Python
 __pycache__/

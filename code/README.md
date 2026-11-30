@@ -33,11 +33,36 @@ scripts/
 ├── 07_scan_k.py           # 验证集选 k 与方案（W10）
 ├── 08_main_results.py     # 测试集 6 组主实验 + 同 k 对比（W11）
 ├── 09_background_probe.py # 背景识别三口径复评（W12）
-└── 10_make_tables.py      # 由 results/csv 生成论文表格（W14–W18）
+├── 10_make_tables.py      # 由 results/csv 生成论文表格（W14–W18）
+├── 11_plot_baseline.py    # B0 基线结果可视化（阶段汇报图，W2 起可复用）
+├── 12_b2_error_analysis.py # B2 四组误差分析 + 错误案例图
+├── 13_background_probe.py # B3 背景识别探针基线（B1 原图 / B2 去前景）
+├── 14_swap_pilot.py       # B5 换景 pilot（donor 去鸟 + inpaint + 前景像素不变）
+├── 15_make_swaps.py       # S48 正式换景（LaMa inpaint，≥30 张/方向）
+├── 16_swap_score.py       # S50 换景分数（Δ margin + 翻转率）
+├── 17_s46_recheck.py      # S46 test 基线独立复算（手算 + 独立推理）
+├── 18_ltc_repro_eval.py   # LTC 复现：train 选头 + val/test mean ablation 评估（ltc 环境）
+├── 19_plot_ltc.py         # LTC 复现结果图
+├── 20_head_scores_demo.py # B4 TextSpan 式头评分 demo（144 头背景方向分数）
+├── 21_ablation_smoke.py   # W10 前置：前向 mean ablation 体检（三项自检 + LTC 3 头对照）
+├── 22_shortcut_heads.py   # W7–W9：负组对/错对比评分，水面/陆地分别选头
+├── 23_eval_shortcut_sets.py # W10 诊断：水面/陆地/并集/LTC/随机 同 k 对比（val）
+├── 24_background_heads.py # W7–W9：TextSpan 背景方向评分选头（water/land）
+├── 25_stability_spearman.py # W8-3：选头排序稳定性（重采样 + Spearman）
+├── 26_plot_shortcut_results.py # k 曲线 + 头集合重叠图 + Top-k 条形图
+├── 27_swap_score_intervene.py # W12：6 组干预的换景分数复评（Δ_margin + 翻转率）
+├── 28_bg_probe_intervene.py  # W12：6 组干预的背景识别复评（B1 原图 / B2 去前景）
+├── 29_make_result_tables.py  # 由 results/csv 生成论文表格（md + tex）
+├── 30_audit_results.py       # 实验账本审计（溯源 / 同 k / test 只评一次）
+└── 31_plot_shortcut_diagram.py # 开题示意图（四组 + 两条背景捷径）
 ```
 
-> 编号是规划；当前已存在 `00_check_env.py`、`01_stats_groups.py`、`02_make_masks.py`。
-> 新增脚本按上表编号，避免与已有文件冲突。
+> 一键复现入口：`code/run_all.py`（`--list` 看步骤、默认 dry-run、`--check` 查产物；
+> test 步骤需 `--include-test`）。单元测试：`code/tests/test_union_rules.py`、
+> `test_ablation_selfcheck.py`、`test_b1_dataset.py`。
+
+> 编号是规划；实际已存在 `00_check_env.py`、`01_stats_groups.py`、`02_make_masks.py`、
+> `03_smoke_clip.py`、`04_eval_baseline.py` 与 `11`–`21`。新增脚本按上表编号，避免冲突。
 
 ## 三条硬规矩
 
@@ -55,6 +80,8 @@ conda activate clipbg
 python scripts/00_check_env.py
 # 3) 统计四组（第 7 周）
 python scripts/01_stats_groups.py --config configs/base.yaml
+# 4) B1 自检：Dataset + 评测模块（W2）
+python tests/test_b1_dataset.py
 ```
 
 依赖见 `requirements.txt`；环境搭建细节见 `../docs/04_软件与环境配置.docx`。

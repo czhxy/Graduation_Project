@@ -1,0 +1,5 @@
+group,group_name,group_cn,role,n,correct,errors,error_rate,err_to_waterbird,err_to_landbird,mean_margin,mean_abs_margin_errors
+0,waterbird_on_water,水鸟·水面,多数组,133,74,59,0.443609,0,59,0.001190,0.011114
+1,waterbird_on_land,水鸟·陆地,陆地捷径组（少数组）,133,28,105,0.789474,0,105,-0.012928,0.019111
+2,landbird_on_land,陆鸟·陆地,多数组,467,459,8,0.017131,8,0,-0.033917,0.004650
+3,landbird_on_water,陆鸟·水面,水面捷径组（少数组）,466,390,76,0.163090,76,0,-0.015162,0.008322

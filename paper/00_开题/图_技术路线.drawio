@@ -1,0 +1,84 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram name="技术路线" id="route-9">
+    <mxGraphModel dx="1400" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1340" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="S1" value="&lt;b&gt;① 冻结模型与数据&lt;/b&gt;&lt;br&gt;CLIP ViT-B/16（OpenAI 权重，全程冻结）&lt;br&gt;Waterbirds 11,788：train / val / test" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="360" y="40" width="480" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="S2" value="&lt;b&gt;② 零样本基线（B0）&lt;/b&gt;&lt;br&gt;固定 prompt：a photo of a {class}.&lt;br&gt;val 79.32% / WGA 21.05%　　test 79.43% / 23.52%" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="360" y="200" width="480" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="S3" value="&lt;b&gt;③ 前景掩码 + 同前景换景&lt;/b&gt;&lt;br&gt;CUB 掩码 11,788；LaMa 去鸟 donor&lt;br&gt;landbird→水面　　waterbird→陆地" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="360" y="360" width="480" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="S4" value="&lt;b&gt;④ 两类捷径诊断（B2/B3）&lt;/b&gt;&lt;br&gt;水面捷径 vs 陆地捷径：错误率 16.3% vs 78.9%&lt;br&gt;换景分数 + 背景识别 B1 / B2 / B3" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#E8F3E9;strokeColor=#548235;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="360" y="520" width="480" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="S5" value="&lt;b&gt;⑤ TextSpan 式头级评分&lt;/b&gt;&lt;br&gt;CLS = z0 + ΣAttn + ΣMLP → 144 头&lt;br&gt;投影到背景 / 前景文本方向" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#F2F2F2;strokeColor=#595959;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="360" y="680" width="480" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="SW" value="&lt;b&gt;⑥ 水面捷径头定位&lt;/b&gt;&lt;br&gt;负组 landbird_on_water&lt;br&gt;对比评分 σ → P_S&lt;sup&gt;water&lt;/sup&gt;（γ + top-k）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FDE9D9;strokeColor=#C55A11;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="50" y="840" width="440" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="SL" value="&lt;b&gt;⑦ 陆地捷径头定位&lt;/b&gt;&lt;br&gt;负组 waterbird_on_land&lt;br&gt;对比评分 σ → P_S&lt;sup&gt;land&lt;/sup&gt;（γ + top-k）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EDE7F6;strokeColor=#7030A0;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="710" y="840" width="440" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="S8" value="&lt;b&gt;⑧ 重合分析 + 并集联合抑制&lt;/b&gt;&lt;br&gt;交集 / 并集 / Jaccard；去重后截到同 k&lt;br&gt;主操作：mean ablation（中间激活消融）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FBE4E4;strokeColor=#C00000;strokeWidth=1.8;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1010" width="560" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="S9" value="&lt;b&gt;⑨ 同 k 对比评测&lt;/b&gt;&lt;br&gt;并集 vs LTC 原方案 vs 随机抑制（≥3 种子）&lt;br&gt;总体 / 四组 / WGA / 换景分数 / 背景识别" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FFF2CC;strokeColor=#BF8F00;strokeWidth=1.8;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="290" y="1180" width="620" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#666666;endArrow=block;endFill=1;" edge="1" parent="1" source="S1" target="S2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#666666;endArrow=block;endFill=1;" edge="1" parent="1" source="S2" target="S3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#666666;endArrow=block;endFill=1;" edge="1" parent="1" source="S3" target="S4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#666666;endArrow=block;endFill=1;" edge="1" parent="1" source="S4" target="S5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="水面负组" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#C55A11;endArrow=block;endFill=1;fontSize=12;fontColor=#C55A11;" edge="1" parent="1" source="S5" target="SW">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="480" y="815" />
+              <mxPoint x="270" y="815" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="陆地负组" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#7030A0;endArrow=block;endFill=1;fontSize=12;fontColor=#7030A0;" edge="1" parent="1" source="S5" target="SL">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="720" y="815" />
+              <mxPoint x="930" y="815" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#666666;endArrow=block;endFill=1;" edge="1" parent="1" source="SW" target="S8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="270" y="985" />
+              <mxPoint x="480" y="985" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#666666;endArrow=block;endFill=1;" edge="1" parent="1" source="SL" target="S8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="930" y="985" />
+              <mxPoint x="720" y="985" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="并集汇合" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.8;strokeColor=#C00000;endArrow=block;endFill=1;fontSize=12;fontColor=#C00000;" edge="1" parent="1" source="S8" target="S9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,8 @@
+run_id,split,k_requested,k_eff,method,heads,k,n,overall,wga,g0,g1,g2,g3,seed,note
+20261130_shortcut_sets_test_bg_score_seed42,test,2,2,water,L11H3|L11H6,2,5794,0.807387,0.239875,0.545171,0.239875,0.986253,0.864745,,val 诊断；k 的最终选择与 test 评测在 W10–W11
+20261130_shortcut_sets_test_bg_score_seed42,test,2,2,land,L11H9|L11H3,2,5794,0.807214,0.241433,0.481308,0.241433,0.983592,0.884701,,val 诊断；k 的最终选择与 test 评测在 W10–W11
+20261130_shortcut_sets_test_bg_score_seed42,test,2,2,ltc,L11H3|L11H9,2,5794,0.807214,0.241433,0.481308,0.241433,0.983592,0.884701,,val 诊断；k 的最终选择与 test 评测在 W10–W11
+20261130_shortcut_sets_test_bg_score_seed42,test,2,2,random_seed0,L8H2|L8H11,2,5794,0.785813,0.205607,0.559190,0.205607,0.988470,0.812860,0,val 诊断；k 的最终选择与 test 评测在 W10–W11
+20261130_shortcut_sets_test_bg_score_seed42,test,2,2,random_seed1,L2H10|L1H4,2,5794,0.788574,0.224299,0.540498,0.224299,0.985809,0.822616,1,val 诊断；k 的最终选择与 test 评测在 W10–W11
+20261130_shortcut_sets_test_bg_score_seed42,test,2,2,random_seed2,L1H2|L1H11,2,5794,0.788057,0.253894,0.598131,0.253894,0.984479,0.797783,2,val 诊断；k 的最终选择与 test 评测在 W10–W11
+20261130_shortcut_sets_test_bg_score_seed42,test,2,2,union_alternate,L11H3|L11H9,2,5794,0.807214,0.241433,0.481308,0.241433,0.983592,0.884701,,val 诊断；k 的最终选择与 test 评测在 W10–W11

@@ -1,0 +1,17 @@
+img_id,img_filename,group,group_name,group_cn,y,place,pred,s_land,s_water,margin,rank_in_group
+1121,021.Eastern_Towhee/Eastern_Towhee_0101_22559.jpg,0,waterbird_on_water,水鸟·水面,1,1,0,0.290088,0.237736,-0.052352,1
+1134,021.Eastern_Towhee/Eastern_Towhee_0126_22639.jpg,0,waterbird_on_water,水鸟·水面,1,1,0,0.287806,0.260068,-0.027738,2
+3589,062.Herring_Gull/Herring_Gull_0010_46425.jpg,0,waterbird_on_water,水鸟·水面,1,1,0,0.292861,0.268959,-0.023901,3
+8641,147.Least_Tern/Least_Tern_0050_153254.jpg,0,waterbird_on_water,水鸟·水面,1,1,0,0.277437,0.253912,-0.023526,4
+320,006.Least_Auklet/Least_Auklet_0021_795127.jpg,1,waterbird_on_land,水鸟·陆地,1,0,0,0.306460,0.254654,-0.051807,1
+5958,102.Western_Wood_Pewee/Western_Wood_Pewee_0054_97982.jpg,1,waterbird_on_land,水鸟·陆地,1,0,0,0.309702,0.259314,-0.050388,2
+1122,021.Eastern_Towhee/Eastern_Towhee_0099_22566.jpg,1,waterbird_on_land,水鸟·陆地,1,0,0,0.303783,0.255393,-0.048390,3
+1146,021.Eastern_Towhee/Eastern_Towhee_0007_22172.jpg,1,waterbird_on_land,水鸟·陆地,1,0,0,0.304763,0.256445,-0.048318,4
+2349,041.Scissor_tailed_Flycatcher/Scissor_Tailed_Flycatcher_0109_41720.jpg,2,landbird_on_land,陆鸟·陆地,0,0,1,0.275870,0.286073,0.010204,1
+4564,079.Belted_Kingfisher/Belted_Kingfisher_0080_70725.jpg,2,landbird_on_land,陆鸟·陆地,0,0,1,0.278767,0.288460,0.009693,2
+4578,079.Belted_Kingfisher/Belted_Kingfisher_0048_70532.jpg,2,landbird_on_land,陆鸟·陆地,0,0,1,0.264067,0.270487,0.006420,3
+4574,079.Belted_Kingfisher/Belted_Kingfisher_0056_70516.jpg,2,landbird_on_land,陆鸟·陆地,0,0,1,0.281070,0.286043,0.004974,4
+7382,126.Nelson_Sharp_tailed_Sparrow/Nelson_Sharp_Tailed_Sparrow_0015_796922.jpg,3,landbird_on_water,陆鸟·水面,0,1,1,0.264407,0.291261,0.026854,1
+5460,094.White_breasted_Nuthatch/White_Breasted_Nuthatch_0036_86596.jpg,3,landbird_on_water,陆鸟·水面,0,1,1,0.299252,0.325532,0.026280,2
+6407,110.Geococcyx/Geococcyx_0036_104173.jpg,3,landbird_on_water,陆鸟·水面,0,1,1,0.244132,0.269228,0.025096,3
+5673,097.Orchard_Oriole/Orchard_Oriole_0075_91847.jpg,3,landbird_on_water,陆鸟·水面,0,1,1,0.293437,0.315571,0.022134,4
