@@ -37,6 +37,7 @@ class DummyAblator:
         self._debug_clean = {}
         self.debug_nonhead_unchanged = []
         self.active = {}
+        self.enabled = False
 
     def _accumulate(self, *args):
         pass
@@ -53,13 +54,14 @@ x = torch.randn(N, L, E)
 with torch.no_grad():
     ref, _ = mha(x, x, x, need_weights=False)
     out, _ = wrapped(x)
-check("无干预：包装器 == 原模块", (ref - out).abs().max().item() < 1e-5,
-      f"maxdiff={(ref - out).abs().max().item():.2e}")
+check("开关关闭：包装器与原模块逐位相等（torch.equal）",
+      torch.equal(ref, out), f"maxdiff={(ref - out).abs().max().item():.2e}")
 check("形状不变", out.shape == x.shape, f"{tuple(out.shape)}")
 
 # mean ablation：目标头 1，均值 (L, Dh)
 target = (1,)
 mean = torch.randn(L, Dh)
+ablator.enabled = True
 ablator.active = {0: (target, {1: mean}, "mean")}
 ablator.debug_clean = True
 ablator.debug_nonhead_unchanged = []
@@ -87,6 +89,7 @@ check("scale ablation 改变输出", not torch.equal(out_scale, out))
 
 # 清除干预后恢复
 ablator.active = {}
+ablator.enabled = False
 with torch.no_grad():
     out_restore, _ = wrapped(x)
 check("清除干预后恢复原输出", torch.equal(out_restore, out))

@@ -64,6 +64,11 @@ class _AblatedMHA(torch.nn.Module):
     @torch.no_grad()
     def forward(self, query, key=None, value=None, need_weights=False, attn_mask=None):
         mha = self.mha
+        # 开关关闭时直接调用原模块，保证与不挂 hook 的 logits 逐位一致（S60-4）
+        if not getattr(self.ablator, "enabled", True):
+            if key is None:
+                key = value = query
+            return mha(query, key, value, need_weights=need_weights, attn_mask=attn_mask)
         assert mha.batch_first, "本项目只支持 batch_first=True 的 CLIP 视觉塔"
         x = query                                     # (N, L, E)；CLIP 无 cross，k/v=None
         if key is None:
@@ -140,6 +145,7 @@ class HeadAblator:
         self._wrapped = False
         self._orig = {}
         self.active = {}                 # layer -> (heads_tuple, values, op)
+        self.enabled = False             # 仅 set_ablation 后启用；关闭时直接走原模块
         self.collect_mode = False
         self._sum = None                 # (L,H,tokens,Dh) running sum
         self._count = 0
@@ -166,6 +172,7 @@ class HeadAblator:
             blk.attn = self._orig[i]
         self._orig = {}
         self.active = {}
+        self.enabled = False
         self._wrapped = False
 
     # ------------------------------------------------------------ 均值统计
@@ -205,6 +212,7 @@ class HeadAblator:
         op: mean / zero / scale（scale 时 means 为标量系数，传入 float）。
         """
         self.active = {}
+        self.enabled = bool(heads)
         if op == "scale":
             coeff = float(means)
             for (l, h) in heads:
@@ -227,6 +235,7 @@ class HeadAblator:
 
     def clear_ablation(self):
         self.active = {}
+        self.enabled = False
 
     def n_active_heads(self):
         return sum(len(v[0]) for v in self.active.values())

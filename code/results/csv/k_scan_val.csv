@@ -1,0 +1,5 @@
+k,set,overall,wga,wga_gain_pp,overall_delta_pp,satisfies,max_k,note
+1,union_alternate,0.799833,0.248120,+3.76,+0.67,1,3,满足规则
+2,union_alternate,0.803169,0.255639,+4.51,+1.00,1,3,满足规则
+3,union_alternate,0.793161,0.218045,+0.75,-0.00,0,3,不满足（WGA<+2pp 或 总体下降>1pp 或 k>3）
+5,union_alternate,0.798999,0.210526,+0.00,+0.58,0,3,不满足（WGA<+2pp 或 总体下降>1pp 或 k>3）

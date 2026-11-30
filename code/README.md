@@ -56,7 +56,9 @@ scripts/
 ├── 30_audit_results.py       # 实验账本审计（溯源 / 同 k / test 只评一次）
 ├── 31_plot_shortcut_diagram.py # 开题示意图（四组 + 两条背景捷径）
 ├── 32_w8_water_heads.py      # W8/S57：水面捷径头交付物（heads_water.csv、热力图、LTC 对照）
-└── 33_w9_overlap.py          # W9/S58–S59：陆地捷径 + 重合分析（Spearman/三类/LTC 对照）
+├── 33_w9_overlap.py          # W9/S58–S59：陆地捷径 + 重合分析（Spearman/三类/LTC 对照）
+├── 34_w10_single_head_check.py # W10/S62：单头/小组体检（1/3/10 头，需释放内存后跑）
+└── 35_w10_m3_checklist.py    # W10/S64：M3 六项自检 + 四条链路（纯 CPU 小 MHA）
 ```
 
 > 一键复现入口：`code/run_all.py`（`--list` 看步骤、默认 dry-run、`--check` 查产物；
