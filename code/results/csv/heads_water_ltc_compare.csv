@@ -1,0 +1,5 @@
+layer,head,ltc_type,ltc_desc,proj_rank_cont,proj_score_cont,proj_rank_ltc,proj_rank_bg_dir,in_proj_top5,in_bg_top5
+10,10,Z_SY,虚假关联最强（论文 Fig.12；代码 s_heads 首位）,109,-0.000481,124,120,0,0
+11,5,Z_Y,类别 Y 最强,5,0.003402,138,141,1,0
+11,6,Z_S,背景 S 最强,12,0.001587,141,2,0,1
+11,3,Z_SY,代码 s_heads 第二,1,0.010134,1,1,1,1

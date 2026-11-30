@@ -54,7 +54,8 @@ scripts/
 ├── 28_bg_probe_intervene.py  # W12：6 组干预的背景识别复评（B1 原图 / B2 去前景）
 ├── 29_make_result_tables.py  # 由 results/csv 生成论文表格（md + tex）
 ├── 30_audit_results.py       # 实验账本审计（溯源 / 同 k / test 只评一次）
-└── 31_plot_shortcut_diagram.py # 开题示意图（四组 + 两条背景捷径）
+├── 31_plot_shortcut_diagram.py # 开题示意图（四组 + 两条背景捷径）
+└── 32_w8_water_heads.py      # W8/S57：水面捷径头交付物（heads_water.csv、热力图、LTC 对照）
 ```
 
 > 一键复现入口：`code/run_all.py`（`--list` 看步骤、默认 dry-run、`--check` 查产物；
