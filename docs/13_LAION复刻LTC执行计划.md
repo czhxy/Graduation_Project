@@ -291,7 +291,7 @@ HF_HUB_OFFLINE=1 F:/anaconda/envs/ltc/python.exe main_bg.py \
 ### 下一步（按优先级）
 
 1. **W04 第 4–6 节 LAION 版已补齐**：baseline/四组/误差、B1/B2、换景 val/test、LTC+MA+KI val/test 与 4 张图均已完成；汇总见 `paper/00_开题/W04_LAION+KI_复刻结果_2026-11-30.md`。
-2. **B3 独立场景**仍未定数据源（导师问题 #7），继续标“待补”。
+2. **B3 独立场景已补（2026-12-01）**：导师让自行找数据；用 Intel Image Classification `seg_test`（510 水 + 510 陆）完成，结果见 `paper/00_开题/B3_独立场景背景识别_2026-12-01.md`；许可为 copyright-authors，数据不进 git。
 3. **论文式 KI（fallback）**：当前用官方 `rs_ortho(accept)` 已稳定超过 MA；若审稿要求严格按论文 GPT-4o 概念向量，再从 PDF 表 11–15 提取 `Z_Y` 文本特征重写 KI。非当前阻塞。
 4. **test 不再重跑**：round1/round2 共 2 次；后续任何 KI 改动只在 val 验证，重评 test 需重新登记并由用户确认。
 5. **M4 冻结决策**：用户已指定 **LAION 为主线**（2026-12-01）；后续不再改权重/prompt；旧 OpenAI 结果保留为“骨干敏感性/预实验”。W7–W12 项目侧迁移按 `docs/14_LAION_W7-W12_重跑记录.md` 执行。

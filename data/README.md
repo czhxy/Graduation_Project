@@ -83,6 +83,15 @@ data/
   换景后前景像素必须逐像素不变，≥30 张/方向人工目检。
 - 图像按 CUB 类别分目录，**不是** `images/` 平铺结构；读图按 `metadata.csv` 的 `img_filename` 拼路径即可。
 
+## B3 独立场景数据（2026-12-01 新增）
+
+- **路径**：`data/raw/independent_scenes/intel/`（`manifest.csv` + `raw_hf/`；图片不进 git）
+- **来源**：Intel Image Classification（Intel/Analytics Vidhya challenge；Kaggle `puneet6060/intel-image-classification`；本次用 HF 镜像 `resolverkatla/Intel-Image-Classification`）
+- **用途**：B3 独立场景背景识别；`seg_test` 取 `sea` 510 张（水）+ `forest/glacier/mountain` 510 张（陆，170/类），150×150
+- **许可**：Kaggle 元数据为 **“Data files © Original Authors”**（copyright-authors），不是 CC/MIT 宽松许可；仅本地学术评测，论文引用注明来源；公开示例图或数据子集前先向导师/原数据源确认
+- **生成**：`F:\anaconda\envs\clipbg\python.exe code/scripts/48_b3_independent_scenes.py --prepare`
+- **QC**：抽样拼图 `code/results/figures/b3/b3_contact_sheet.png`；场景级图片，部分含船/人/建筑，非严格“无前景物体”
+
 ## 校验清单（下载完立刻做）
 
 - [x] 记录官方包名、下载日期、文件大小、sha256（已写进 `code/results/csv/data_manifest.csv`）

@@ -1,7 +1,6 @@
 run_id,split,model,prompt_water,prompt_land,set,n,n_water_bg,n_land_bg,bg_acc,acc_water_bg,acc_land_bg,pred_water_rate,note
 20261129_bg_probe_val_seed42,val,ViT-B-16,a photo of water.,a photo of land.,original,1199,599,600,0.668891,0.368948,0.968333,0.200167,B1 原图；water vs land 零样本二分类
 20261129_bg_probe_val_seed42,val,ViT-B-16,a photo of water.,a photo of land.,foreground_removed,1199,599,600,0.652210,0.325543,0.978333,0.173478,B2 用 CUB 掩码把鸟区置黑，只留背景
-20261129_bg_probe_val_seed42,val,ViT-B-16,a photo of water.,a photo of land.,independent_scene,,,,,,,,待补：独立场景数据来源与许可待导师确认（进度.md §4 问题 3/7）
 20261130_bg_probe_val_seed42_laion,val,ViT-B-16,a photo of water.,a photo of land.,original,1199,599,600,0.779817,0.631052,0.928333,0.351126,B1 原图；water vs land 零样本二分类
 20261130_bg_probe_val_seed42_laion,val,ViT-B-16,a photo of water.,a photo of land.,foreground_removed,1199,599,600,0.754796,0.552588,0.956667,0.297748,B2 用 CUB 掩码把鸟区置黑，只留背景
-20261130_bg_probe_val_seed42_laion,val,ViT-B-16,a photo of water.,a photo of land.,independent_scene,,,,,,,,待补：独立场景数据来源与许可待导师确认（进度.md §4 问题 3/7）
+20261201_b3_independent_laion_k3_seed42,b3,ViT-B-16,a photo of water.,a photo of land.,independent_scene,1020,510,510,0.887255,0.915686,0.858824,0.528431,B3 独立场景：Intel Image Classification seg_test（sea vs forest/glacier/mountain）；与 B1/B2 同提示词、同前向 MA 干预

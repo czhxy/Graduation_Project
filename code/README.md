@@ -66,7 +66,8 @@ scripts/
 ├── 44_random_control_stats.py # W12：随机抑制对照统计（3 seeds）
 ├── 45_verify_pkl_provenance.py # F01：PRS pkl 权重来源核验（LAION/OpenAI 不混套）
 ├── 46_pkl_b0_consistency.py  # F01：pkl 复算基线与实测一致性
-└── 47_eval_ma_ki_sets.py     # 方案B：全组统一 MA+KI 的 val/test 评估（主表最终口径）
+├── 47_eval_ma_ki_sets.py     # 方案B：全组统一 MA+KI 的 val/test 评估（主表最终口径）
+└── 48_b3_independent_scenes.py # B3 独立场景：Intel 场景集下载/评测（抑制前后）
 ```
 
 > **LAION 结果命名**：LAION 专用文件统一带 `laion` 标识（`laion_*.csv`、`w04_laion_*.csv`、
