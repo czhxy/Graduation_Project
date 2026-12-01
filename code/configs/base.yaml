@@ -69,9 +69,9 @@ background_probe:
 
 intervene:
   # ★★ 主实验用哪一种，必须在论文「方法」章写清（任务书硬性要求）
-  #   mean_ablation       = 中间激活消融：把选中头状态替换为数据集均值（LTC 原方案，主实验）
-  #   zero_ablation       = 中间激活消融：把头输出置零（补充）
-  #   scale               = 中间激活消融：按系数缩放（补充）
+  #   mean_ablation       = LTC 官方 PRS 实现：把选中头的 512 维贡献替换为数据集均值（主实验）
+  #   zero_ablation       = 前向/贡献置零（补充；与前向中间激活不同，见 CLAUDE.md #15）
+  #   scale               = 按系数缩放（补充）
   #   contribution_edit   = 表征贡献编辑：在最终表征上减去某头的贡献分量（补充）
   method: mean_ablation
   operation: mean                         # mean | zero | scale
