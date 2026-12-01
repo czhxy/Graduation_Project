@@ -174,7 +174,8 @@ def main():
     ap.add_argument("--head-means", default=None,
                     help="LAION 头均值缓存路径；默认 head_means_train_seed{seed}.npz")
     ap.add_argument("--ltc-heads", default="11,3;11,9;9,6",
-                    help="LTC 对照头，格式 'l,h;l,h'; LAION 可用 '10,10;11,3'")
+                    help="LTC 对照头，格式 'l,h;l,h'; LAION 可用 '10,10;11,3;11,6'")
+    ap.add_argument("--run-suffix", default="", help="run_id 后缀，用于区分 test 轮次")
     args = ap.parse_args()
 
     if args.split == "test" and not args.allow_test:
@@ -193,6 +194,8 @@ def main():
               "bgo": "head_scores_bgo"}[args.source]
     run_id = (f"{datetime.now():%Y%m%d}_shortcut_sets_{args.split}"
               f"_{args.source}_{score_field}_seed{cfg['seed']}{suffix}")
+    if args.run_suffix:
+        run_id += f"_{args.run_suffix}"
     ltc_heads = [tuple(int(x) for x in s.split(","))
                  for s in args.ltc_heads.split(";") if s.strip()]
 

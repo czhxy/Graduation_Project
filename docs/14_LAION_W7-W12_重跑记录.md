@@ -3,7 +3,7 @@
 > **建立**：2026-12-01 00:00（W2）
 > **依据**：用户要求以 **LAION** 为主线重跑 W7–W12（“AION”按笔误处理，实际为 LAION `laion2b_s34b_b88k`）。
 > **用途**：本次 10 分钟内无法跑完，作为断点记录；下一次会话从这里继续，不要从头重来。
-> **2026-12-01 更新**：W7–W11 + W12 val 已跑通（LAION）；**W12 背景 test 未完成**（28 脚本后台进程退出、未落盘）。结果见 §7，关键问题见 §8。
+> **2026-12-01 更新**：W7–W12 已全部跑通（LAION，k=3）；LTC 第 3 头 test round2 与背景 test 均已完成。**关键结果：LTC-3heads test 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 未胜 LTC，也未胜 water-only（64.95）**。结果见 §7，问题/结论见 §8。
 > **关联**：`docs/13_LAION复刻LTC执行计划.md`、`paper/00_开题/W04_LAION+KI_复刻结果_2026-11-30.md`、`report/W04_2026-12-01_LAION基线复刻.docx`。
 
 ---
@@ -179,7 +179,7 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 - k=3 时 LTC 只有 2 头，**无法同 k**，LTC 组跳过；
 - 按 val 规则（WGA +≥2pp、overall 不降）选 **k=3**：union 相对 baseline（76.81/55.64）WGA +9.81、overall +2.76。
 
-### W11：test 六组（k=3，唯一一次）
+### W11：test 六组（k=3，round1，无 LTC）
 
 | 方法 | overall | WGA |
 |---|---|---|
@@ -192,6 +192,34 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 - union 显著优于 random（WGA +9.26pp），但 **water-only 的 WGA（64.95）高于 union（63.86）**，union 的优势不明确。
 - LTC 在 k=3 无法同 k；k=2 的 LTC 只在 val 上评过，test 未评。
 
+### W11 追加：LTC 第 3 头 test round2（2026-12-01 登记）
+
+**任务书核对（原文）**：
+- B：“分别抑制两组头，并对去重后的并集实施联合抑制”；
+- C：“对比原模型、两类单独抑制、并集抑制、LTC 原方案及随机对照。在相同干预头数下比较并集与 LTC”。
+- 结论：**单独两臂 + 并集 + LTC + 随机都必须分别跑通**；用户理解准确。
+
+**第 3 头定义**：LAION 官方 `compute_prs.py` 的 `pred_biased_cls_heads['ViT-B-16'] = [(10,10),(11,3),(11,6)]`，前两个是论文 `s_heads`，第三个 `(11,6)` 是官方给出的扩展头。LTC-3heads 取该集合，从而与 union/water/land 的 k=3 同 k。
+
+**test 登记**：
+- run_id 后缀：`test_round2_ltc3`；
+- 配置：k=3、mean ablation、LTC heads `[(10,10),(11,3),(11,6)]`；
+- 这是 LAION 主线 test 的第 2 次（round1 无 LTC，round2 加 LTC）；**只跑一次，之后不再重跑**。
+- 产物 `shortcut_sets_test_laion.csv`（run_id 含 `test_round2_ltc3`）。
+
+**round2 test 结果（k=3）**
+
+| 方法 | overall | WGA |
+|---|---|---|
+| Baseline | 75.47 | 58.88 |
+| Water-only | 78.20 | 64.95 |
+| Land-only | 76.01 | 59.81 |
+| Union | 78.15 | 63.86 |
+| **LTC-3heads** | **81.17** | **65.11** |
+| Random（3 seeds） | 74.54±1.43 | 54.60±1.57 |
+
+**结论**：同 k=3 下 **LTC（81.17/65.11）> union（78.15/63.86）> random（74.54/54.60）**；union 也未超过 water-only（64.95）。任务书要求的“同头数比较并集与 LTC”在本数据上**不支持并集优于 LTC**。
+
 ### W12：干预后换景/背景（val + test 换景）
 
 | split | 方向 | baseline Δ / 翻转 | union Δ / 翻转 |
@@ -202,7 +230,18 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 | test | to_land | +0.0247 / 35.0% | +0.0211 / 30.0% |
 
 背景（val）：union B1 77.98→**76.15**、B2 75.48→**73.89**（小幅代价，小于 LTC 的 −4.25/−2.17）。
-**test 背景复评未完成**：28 脚本后台进程退出且未落盘（无日志/CSV 仍只有 val 16 行）；下次需重跑（建议加 `--batch-size` 或只跑 baseline/union 减少开销），不要重复启动。产物暂为 `bg_probe_intervene_laion.csv`（val）。
+背景（test，已完成）：
+
+| 方法 | B1 原图 | B2 去前景 |
+|---|---|---|
+| Baseline | 78.08 | 75.25 |
+| Water-only | 76.41 | 73.68 |
+| Land-only | 78.75 | 76.49 |
+| Union | 76.49 | 74.46 |
+| LTC-3heads | 74.63 | 72.85 |
+| Random（3 seeds 均值） | 78.77 | 76.07 |
+
+union 的背景识别代价（−1.59/−0.79）小于 LTC（−3.45/−2.40），与 val 一致。
 
 ### 产物
 
@@ -218,6 +257,6 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 
 1. **LAION 选头很不稳定**（ρ 0.19/0.10，top-5 1/5），与 OpenAI 的 0.999 差距巨大；这说明 LAION 模型本身背景偏置弱、头分数噪声大。论文若用 LAION 主线，必须解释稳定性，或改用更稳健的选头（更多负组样本 / 合并负组 / 多次重采样取交集）。
 2. **union 未明显优于 water-only**：test water-only WGA 64.95 > union 63.86；val 两者 65.41 vs 65.45。任务书“并集应同时缓解两类误判”在 LAION 上证据不足。
-3. **同 k 的 LTC 对照缺失**：k=3 时 LTC 只有 2 头，无法同 k；k=2 时 LTC 在 val 上 81.40/62.41 > union 77.81/58.65。若坚持 k=3，需为 LTC 补第 3 个头（如 dynamic LTC 的 `(11,6)`），但这会改变“LTC 原方案”的定义，需登记。
-4. **test 已评一次（k=3）**：不能为了补 LTC 对照再随手重跑；任何 k/LTC 定义调整都需要重新登记。
-5. 下一步建议：先在 val 上决定“主线是否继续 LAION / 是否改用 water-only / 是否补 LTC 第 3 头”，再决定是否重评 test。
+3. **同 k 的 LTC 对照已完成**：LTC-3heads test **81.17/65.11 > union 78.15/63.86**；在论文里必须写明“LTC-3heads = 官方 `pred_biased_cls_heads` 扩展头集合 `[(10,10),(11,3),(11,6)]`”。
+4. **test 已评 2 次**：round1（无 LTC）与 round2（加 LTC-3heads）；**不再重跑**。任何 k/LTC 定义调整都需要重新登记。
+5. **当前证据不支持“并集优于 LTC”**：test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 也未超过 water-only（64.95）。下一步必须决定：① 是否继续 LAION 主线；② 是否改为 water-only 或 LTC-3heads 作为主方法；③ 是否把“并集不优”写成负结果/诊断结论。
