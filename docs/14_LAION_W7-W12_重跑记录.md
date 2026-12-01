@@ -3,7 +3,7 @@
 > **建立**：2026-12-01 00:00（W2）
 > **依据**：用户要求以 **LAION** 为主线重跑 W7–W12（“AION”按笔误处理，实际为 LAION `laion2b_s34b_b88k`）。
 > **用途**：本次 10 分钟内无法跑完，作为断点记录；下一次会话从这里继续，不要从头重来。
-> **2026-12-01 更新**：W7–W12 已全部跑通（LAION，k=3）；LTC 第 3 头 val/test 与背景 test 均已完成。**关键结果：val LTC-3heads 83.74/66.17 > union 79.57/65.45；test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 未胜 LTC，也未胜 water-only（64.95）**。结果见 §7，问题/结论见 §8。
+> **2026-12-01 更新**：W7–W12 已全部跑通（LAION，k=3，**MA-only**）；LTC 第 3 头 val/test 与背景 test 均已完成。**关键结果：val LTC-3heads 83.74/66.17 > union 79.57/65.45；test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 未胜 LTC，也未胜 water-only（64.95）**。**同日修正 W8/W9**：原文件误用 OpenAI 动态 LTC 头，已改为 LAION 官方 `[(10,10),(11,3),(11,6)]` 重跑；修正后 union top-3+top-3 **覆盖全部 LTC 头**，另多出 `(11,2)/(11,4)`，没有少 LTC 头。结果见 §7，问题/结论见 §8。**最终结论口径已改为 MA+KI（方案B，ADR-019）；本记录 MA-only 结果仅作参考。**
 > **关联**：`docs/13_LAION复刻LTC执行计划.md`、`paper/00_开题/W04_LAION+KI_复刻结果_2026-11-30.md`、`report/W04_2026-12-01_LAION基线复刻.docx`。
 
 ---
@@ -167,6 +167,15 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 
 稳定性（5 折 × 80% train）：water ρ=**0.187±0.002**、land ρ=**0.099±0.002**，top-5 重合均 1.0/5——**LAION 选头很不稳定**（OpenAI 版 ρ≈0.999）。
 
+**W8/W9 的 LTC 对照（2026-12-01 修正）**：原 `heads_water_ltc_compare_laion.csv` / `head_overlap_summary_laion.csv` 误用了 **OpenAI 动态头** `[(11,3),(11,9),(9,6)]`；已改为 **LAION 官方 `pred_biased_cls_heads=[(10,10),(11,3),(11,6)]`** 并重跑：
+
+- W8 水面单负组：L11H3 rank **1**、L10H10 rank **2**、L11H6 rank **3**——**LTC-MA 3 头恰好是水面 top-3**；
+- W9 拆分并集（水面 top-3 ∪ 陆地 top-3）：**包含全部 3 个 LTC-MA 头，没有少任何一个**，另多出 `(11,2)`、`(11,4)`；
+- 旧结论“多出 4 头、少 L9H6/L11H9”是 OpenAI 头集合造成的错误，已作废；
+- 两方向 Spearman **−0.8407**（LAION；OpenAI 为 −0.812）。
+
+> 这使 LAION 主线的叙事更清楚：union 在头集合上**覆盖** LTC-MA 的 3 头，但多抑制了 `(11,2)/(11,4)` 两个噪声/额外头，结果反而低于 LTC-3heads（test 78.15/63.86 vs 81.17/65.11）。
+
 ### W10：val 六组同 k（source=bg）
 
 | k | union WGA / overall | random 3 seeds WGA / overall |
@@ -229,8 +238,9 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 | test | to_water | +0.0223 / 27.5% | +0.0139 / 20.0% |
 | test | to_land | +0.0247 / 35.0% | +0.0211 / 30.0% |
 
-背景（val）：union B1 77.98→**76.15**、B2 75.48→**73.89**（小幅代价，小于 LTC 的 −4.25/−2.17）。
-背景（test，已完成）：
+背景（val）：union B1 77.98→**76.15**、B2 75.48→**73.89**（小幅代价，−1.83/−1.59）；
+LTC-3heads B1 **67.39**、B2 **65.14**（−10.59/−10.34）。union 的背景代价明显小于 LTC。
+背景（test，已完成，LTC 已改为 LAION 官方 3 头）：
 
 | 方法 | B1 原图 | B2 去前景 |
 |---|---|---|
@@ -238,10 +248,10 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 | Water-only | 76.41 | 73.68 |
 | Land-only | 78.75 | 76.49 |
 | Union | 76.49 | 74.46 |
-| LTC-3heads | 74.63 | 72.85 |
+| LTC-3heads | **67.66** | **65.90** |
 | Random（3 seeds 均值） | 78.77 | 76.07 |
 
-union 的背景识别代价（−1.59/−0.79）小于 LTC（−3.45/−2.40），与 val 一致。
+union 的背景识别代价（−1.59/−0.79）明显小于 LTC（−10.42/−9.35），与 val 一致。
 
 ### 产物
 
@@ -258,6 +268,7 @@ union 的背景识别代价（−1.59/−0.79）小于 LTC（−3.45/−2.40）�
 1. **LAION 选头很不稳定**（ρ 0.19/0.10，top-5 1/5），与 OpenAI 的 0.999 差距巨大；这说明 LAION 模型本身背景偏置弱、头分数噪声大。论文若用 LAION 主线，必须解释稳定性，或改用更稳健的选头（更多负组样本 / 合并负组 / 多次重采样取交集）。
 2. **union 未明显优于 water-only**：test water-only WGA 64.95 > union 63.86；val 两者 65.41 vs 65.45。任务书“并集应同时缓解两类误判”在 LAION 上证据不足。
 3. **同 k 的 LTC 对照已完成，但只覆盖 MA**：val LTC-3heads **83.74/66.17 > union 79.57/65.45**；test **81.17/65.11 > union 78.15/63.86**。论文里必须写明“LTC-3heads = LTC 的 **MA（mean ablation）** 方法 + 官方 `pred_biased_cls_heads` 扩展头集合 `[(10,10),(11,3),(11,6)]`；**不是完整 LTC（MA+KI）**”。
+4. **W8/W9 已修正（2026-12-01）**：原 `head_overlap_summary_laion.csv` 与 W8 日志误用 OpenAI 动态头；改为 LAION 官方 3 头后，水面 top-3 恰好是 LTC 3 头，拆分并集**包含全部 LTC 头**，另多出 `(11,2)/(11,4)`，没有少 LTC 头。旧“少 L9H6/L11H9”作废。主线解释变为：**union 覆盖了 LTC 的头集合，但多抑制两个额外头，效果反而更低**；这比“union 漏掉 LTC 头”更符合数据。
 
    **覆盖矩阵**：
 
@@ -270,4 +281,5 @@ union 的背景识别代价（−1.59/−0.79）小于 LTC（−3.45/−2.40）�
 
    术语：MA=mean ablation（不是评估/分析）；KI=knowledge injection（不是知识整合/蒸馏）。
 4. **test 已评 2 次**：round1（无 LTC）与 round2（加 LTC-3heads）；**不再重跑**。任何 k/LTC 定义调整都需要重新登记。
-5. **当前证据不支持“并集优于 LTC”**：test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 也未超过 water-only（64.95）。下一步必须决定：① 是否继续 LAION 主线；② 是否改为 water-only 或 LTC-3heads 作为主方法；③ 是否把“并集不优”写成负结果/诊断结论。
+5. **当前证据不支持“并集优于 LTC”**：test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 也未超过 water-only（64.95）。
+6. **最终结论口径已定（ADR-019）**：主表以 **MA+KI 的 LTC（方案B）** 为主线，所有对比臂统一加 KI；上述 MA-only 结果仅作参考佐证。方案B 尚未跑：val 先行，test 需第三次登记。
