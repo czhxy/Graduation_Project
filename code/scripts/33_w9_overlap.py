@@ -19,6 +19,7 @@
     code/results/figures/w9/head_overlap_layers.png 层分布叠加图
     code/results/figures/w9/head_overlap_map.png    12×12 两方向 top-10 标记图
 """
+import argparse
 import csv
 from pathlib import Path
 
@@ -141,10 +142,14 @@ def plot_map(w_top, l_top, out_png, k=10):
 
 
 def main():
-    w_neg = load("head_scores_water.csv", "score_cont")
-    l_neg = load("head_scores_land.csv", "score_cont")
-    w_bg = load("head_scores_bg_water.csv", "score")
-    l_bg = load("head_scores_bg_land.csv", "score")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
+    args = ap.parse_args()
+    suffix = f"_{args.tag}" if args.tag else ""
+    w_neg = load(f"head_scores_water{suffix}.csv", "score_cont")
+    l_neg = load(f"head_scores_land{suffix}.csv", "score_cont")
+    w_bg = load(f"head_scores_bg_water{suffix}.csv", "score")
+    l_bg = load(f"head_scores_bg_land{suffix}.csv", "score")
     rw, rl = rank_of(w_neg), rank_of(l_neg)
     rw_bg, rl_bg = rank_of(w_bg), rank_of(l_bg)
 
@@ -208,20 +213,20 @@ def main():
             "in_ltc": int(h in ltc),
         })
     rows.sort(key=lambda r: (r["rank_water"], r["rank_land"]))
-    with open(CSV_DIR / "head_overlap.csv", "w", newline="", encoding="utf-8") as f:
+    with open(CSV_DIR / f"head_overlap{suffix}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    with open(CSV_DIR / "head_overlap_summary.csv", "w", newline="", encoding="utf-8") as f:
+    with open(CSV_DIR / f"head_overlap_summary{suffix}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["metric", "key", "value", "detail"])
         w.writerows(summary)
     print(f"\n已写 head_overlap.csv（{len(rows)} 行）与 head_overlap_summary.csv")
 
     # 6. 图
-    plot_layers(w10, l10, OUT_FIG / "head_overlap_layers.png")
-    plot_map(w10, l10, OUT_FIG / "head_overlap_map.png")
-    print("图：", OUT_FIG / "head_overlap_layers.png", "|", OUT_FIG / "head_overlap_map.png")
+    plot_layers(w10, l10, OUT_FIG / f"head_overlap_layers{suffix}.png")
+    plot_map(w10, l10, OUT_FIG / f"head_overlap_map{suffix}.png")
+    print("图：", OUT_FIG / f"head_overlap_layers{suffix}.png", "|", OUT_FIG / f"head_overlap_map{suffix}.png")
 
     # 7. 结论（手册要回答“共用还是各用各的”）
     print("\n结论：")

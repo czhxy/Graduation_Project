@@ -206,14 +206,23 @@ def main():
     ap.add_argument("--allow-test", action="store_true")
     ap.add_argument("--k", type=int, default=2)
     ap.add_argument("--random-seeds", type=int, nargs="+", default=[0, 1, 2])
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--prompt-template", default=None,
+                    help="覆盖 base.yaml 的 prompt_template")
+    ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
+    ap.add_argument("--head-means", default=None, help="LAION 头均值缓存路径")
     args = ap.parse_args()
     if args.split == "test" and not args.allow_test:
         raise SystemExit("测试集换景只评一次（W12）；确认后加 --allow-test")
 
     t_all = time.time()
     cfg = read_config(args.config)
+    if args.prompt_template:
+        cfg["prompt_template"] = args.prompt_template
+    suffix = f"_{args.tag}" if args.tag else ""
     run_id = (f"{datetime.now():%Y%m%d}_swap_intervene_{args.split}"
-              f"_k{args.k}_seed{cfg['seed']}")
+              f"_k{args.k}_seed{cfg['seed']}{suffix}")
 
     log("=" * 80)
     log("W12：换景分数复评（对 6 组干预重算 Δ_margin 与翻转率）")
@@ -229,9 +238,14 @@ def main():
     random.seed(cfg["seed"])
     use_cuda = torch.cuda.is_available() and cfg["device"] in ("auto", "cuda")
     device = torch.device("cuda" if use_cuda else "cpu")
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+    else:
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -245,7 +259,8 @@ def main():
                                 std=open_clip.OPENAI_DATASET_STD)
     log(f"[1] 模型 {cfg['model_name']} | 提示：{prompts} | 设备 {device}")
 
-    cache = cfg["results_dir"] / "cache" / f"head_means_train_seed{cfg['seed']}.npz"
+    cache = Path(args.head_means).resolve() if args.head_means else (
+        cfg["results_dir"] / "cache" / f"head_means_train_seed{cfg['seed']}{suffix}.npz")
     if not cache.exists():
         raise SystemExit(f"缺少均值缓存 {cache}，先跑 21_ablation_smoke.py")
     means = torch.from_numpy(np.load(cache)["means"])
@@ -254,8 +269,8 @@ def main():
     qc = load_qc(args.split)
     log(f"[3] 换景样本：{len(qc)} 条（pass=1）")
 
-    water = load_top(CSV_DIR / "head_scores_bg_water.csv", args.k)
-    land = load_top(CSV_DIR / "head_scores_bg_land.csv", args.k)
+    water = load_top(CSV_DIR / f"head_scores_bg_water{suffix}.csv", args.k)
+    land = load_top(CSV_DIR / f"head_scores_bg_land{suffix}.csv", args.k)
     union = []
     for i in range(args.k):
         for lst in (water, land):
@@ -317,8 +332,8 @@ def main():
     ablator.unpatch()
 
     # ---------- 与原评分对照 ----------
-    log("\n[5] 与原评分（swap_score.csv，无干预）对照")
-    orig_path = CSV_DIR / "swap_score.csv"
+    log(f"\n[5] 与原评分（swap_score{suffix}.csv，无干预）对照")
+    orig_path = CSV_DIR / f"swap_score{suffix}.csv"
     orig = {}
     if orig_path.exists():
         with open(orig_path, newline="", encoding="utf-8") as f:
@@ -334,7 +349,7 @@ def main():
                 f"原评分 Δ={float(o['delta_margin']):.6f} / 翻转={float(o['flip_rate']):.4f} "
                 f"| Δ差={float(r['delta_margin']) - float(o['delta_margin']):+.2e}")
 
-    csv_path = CSV_DIR / "swap_score_intervene.csv"
+    csv_path = CSV_DIR / f"swap_score_intervene{suffix}.csv"
     old = []
     if csv_path.exists():
         with open(csv_path, newline="", encoding="utf-8") as f:

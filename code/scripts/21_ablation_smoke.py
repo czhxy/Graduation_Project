@@ -132,6 +132,9 @@ def main():
     ap.add_argument("--stats-limit", type=int, default=0, help="统计用前 N 张（冒烟）")
     ap.add_argument("--fresh-stats", action="store_true", help="忽略缓存重新统计")
     ap.add_argument("--batch-size", type=int, default=0, help="覆盖 base.yaml")
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--tag", default="", help="缓存/输出后缀，如 laion")
     ap.add_argument("--heads", default="",
                     help="干预头，格式 '11,3;11,9;9,6'；默认 LTC 3 头")
     args = ap.parse_args()
@@ -160,9 +163,14 @@ def main():
     device = torch.device("cuda" if use_cuda else "cpu")
     log(f"[1] 设备：{device}")
 
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+    else:
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -193,7 +201,8 @@ def main():
         + ("  ✅" if diff_a < 1e-5 else "  ❌"))
 
     # ---------- 4. 均值统计 ----------
-    cache = cfg["results_dir"] / "cache" / f"head_means_{args.stats_split}_seed{cfg['seed']}.npz"
+    suffix = f"_{args.tag}" if args.tag else ""
+    cache = cfg["results_dir"] / "cache" / f"head_means_{args.stats_split}_seed{cfg['seed']}{suffix}.npz"
     if cache.exists() and not args.fresh_stats and not args.stats_limit:
         data = np.load(cache)
         means = torch.from_numpy(data["means"])

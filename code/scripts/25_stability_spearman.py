@@ -154,12 +154,16 @@ def main():
     ap.add_argument("--repeats", type=int, default=5)
     ap.add_argument("--frac", type=float, default=0.8)
     ap.add_argument("--batch-size", type=int, default=16)
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--tag", default="", help="输出后缀，如 laion")
     args = ap.parse_args()
 
     t_all = time.time()
     cfg = read_config(args.config)
+    suffix = f"_{args.tag}" if args.tag else ""
     run_id = (f"{datetime.now():%Y%m%d}_stability_{args.source}_{args.select_split}"
-              f"_R{args.repeats}_f{args.frac:g}_seed{cfg['seed']}")
+              f"_R{args.repeats}_f{args.frac:g}_seed{cfg['seed']}{suffix}")
 
     log("=" * 80)
     log("W8-3：选头排序稳定性（重采样 + Spearman）")
@@ -175,9 +179,14 @@ def main():
     device = torch.device("cuda" if use_cuda else "cpu")
     log(f"[1] 设备：{device}")
 
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+    else:
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -242,7 +251,7 @@ def main():
         log(f"    {name:<5} rho={np.mean(vals):+.3f}±{np.std(vals):.3f} | "
             f"top5 重合={np.mean(t5):.1f}/5")
 
-    csv_path = cfg["results_dir"] / "csv" / "stability_spearman.csv"
+    csv_path = cfg["results_dir"] / "csv" / f"stability_spearman{suffix}.csv"
     old = []
     if csv_path.exists():
         with open(csv_path, newline="", encoding="utf-8") as f:

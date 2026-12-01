@@ -166,6 +166,15 @@ def main():
                     help="并集构造规则，可一次跑多个")
     ap.add_argument("--random-seeds", type=int, nargs="+", default=[0, 1, 2])
     ap.add_argument("--batch-size", type=int, default=0)
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--prompt-template", default=None,
+                    help="覆盖 base.yaml 的 prompt_template，如 'A photo of a {class}'")
+    ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
+    ap.add_argument("--head-means", default=None,
+                    help="LAION 头均值缓存路径；默认 head_means_train_seed{seed}.npz")
+    ap.add_argument("--ltc-heads", default="11,3;11,9;9,6",
+                    help="LTC 对照头，格式 'l,h;l,h'; LAION 可用 '10,10;11,3'")
     args = ap.parse_args()
 
     if args.split == "test" and not args.allow_test:
@@ -175,12 +184,17 @@ def main():
 
     t_all = time.time()
     cfg = read_config(args.config)
+    if args.prompt_template:
+        cfg["prompt_template"] = args.prompt_template
+    suffix = f"_{args.tag}" if args.tag else ""
     batch_size = args.batch_size or cfg["batch_size"]
     score_field = "score_cont" if args.source == "negroups" else "score"
     prefix = {"negroups": "head_scores", "bg": "head_scores_bg",
               "bgo": "head_scores_bgo"}[args.source]
     run_id = (f"{datetime.now():%Y%m%d}_shortcut_sets_{args.split}"
-              f"_{args.source}_{score_field}_seed{cfg['seed']}")
+              f"_{args.source}_{score_field}_seed{cfg['seed']}{suffix}")
+    ltc_heads = [tuple(int(x) for x in s.split(","))
+                 for s in args.ltc_heads.split(";") if s.strip()]
 
     log("=" * 80)
     log(f"W10 诊断：六组同 k 对比（前向 mean ablation，{args.split}）")
@@ -196,9 +210,14 @@ def main():
     device = torch.device("cuda" if use_cuda else "cpu")
     log(f"[1] 设备：{device}")
 
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+    else:
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -212,7 +231,8 @@ def main():
         template=cfg["prompt_template"], device=device)
 
     # 均值（train 统计，21 已生成）
-    cache = cfg["results_dir"] / "cache" / f"head_means_train_seed{cfg['seed']}.npz"
+    cache = Path(args.head_means).resolve() if args.head_means else (
+        cfg["results_dir"] / "cache" / f"head_means_train_seed{cfg['seed']}{suffix}.npz")
     if not cache.exists():
         raise SystemExit(f"缺少均值缓存 {cache}，先跑 21_ablation_smoke.py")
     means = torch.from_numpy(np.load(cache)["means"])
@@ -229,9 +249,9 @@ def main():
     m_base = evaluate(model, ds, text_embed, device, batch_size)
     log(f"\n[4] baseline  {summarize(m_base)}")
 
-    water_scores = load_scores(cfg["results_dir"] / "csv" / f"{prefix}_water.csv",
+    water_scores = load_scores(cfg["results_dir"] / "csv" / f"{prefix}_water{suffix}.csv",
                                score_field)
-    land_scores = load_scores(cfg["results_dir"] / "csv" / f"{prefix}_land.csv",
+    land_scores = load_scores(cfg["results_dir"] / "csv" / f"{prefix}_land{suffix}.csv",
                               score_field)
     log(f"[3b] 选头来源：{args.source} | 分数：{score_field}")
 
@@ -247,8 +267,8 @@ def main():
             land_set = top_k(land_scores, k_eff)
             candidates = list(dict.fromkeys(water_set + land_set))
 
-        has_ltc = len(LTC_HEADS) >= k_eff
-        ltc_set = LTC_HEADS[:k_eff] if has_ltc else []
+        has_ltc = len(ltc_heads) >= k_eff
+        ltc_set = ltc_heads[:k_eff] if has_ltc else []
 
         log(f"\n[k={k_req} → k_eff={k_eff}]")
         log(f"    water={water_set}")
@@ -308,7 +328,7 @@ def main():
             f"{statistics.pstdev(wgas):.4f}")
 
     # 落盘
-    csv_path = cfg["results_dir"] / "csv" / f"shortcut_sets_{args.split}.csv"
+    csv_path = cfg["results_dir"] / "csv" / f"shortcut_sets_{args.split}{suffix}.csv"
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     old = []
     if csv_path.exists():

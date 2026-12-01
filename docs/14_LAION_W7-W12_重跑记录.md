@@ -3,6 +3,7 @@
 > **建立**：2026-12-01 00:00（W2）
 > **依据**：用户要求以 **LAION** 为主线重跑 W7–W12（“AION”按笔误处理，实际为 LAION `laion2b_s34b_b88k`）。
 > **用途**：本次 10 分钟内无法跑完，作为断点记录；下一次会话从这里继续，不要从头重来。
+> **2026-12-01 更新**：W7–W11 + W12 val 已跑通（LAION）；**W12 背景 test 未完成**（28 脚本后台进程退出、未落盘）。结果见 §7，关键问题见 §8。
 > **关联**：`docs/13_LAION复刻LTC执行计划.md`、`paper/00_开题/W04_LAION+KI_复刻结果_2026-11-30.md`、`report/W04_2026-12-01_LAION基线复刻.docx`。
 
 ---
@@ -152,3 +153,71 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 - 已核查 LAION 资产齐全、列出 6 个待改脚本与依赖；
 - 已把主线口径改为 LAION、更新任务单与进度记录；
 - 明天从 **Step 1（加 `--pretrained` 加载器）** 开始。
+
+---
+
+## 7. 2026-12-01 重跑结果（LAION）
+
+### W7–W9：选头
+
+| 方向 | 负组对比 top-1 | 背景方向 top-1 |
+|---|---|---|
+| 水面（landbird_on_water） | **L11H3**（score 0.00958） | **L11H6**（0.00799） |
+| 陆地（waterbird_on_land） | **L11H2**（0.00644） | **L0H10**（0.00178） |
+
+稳定性（5 折 × 80% train）：water ρ=**0.187±0.002**、land ρ=**0.099±0.002**，top-5 重合均 1.0/5——**LAION 选头很不稳定**（OpenAI 版 ρ≈0.999）。
+
+### W10：val 六组同 k（source=bg）
+
+| k | union WGA / overall | random 3 seeds WGA / overall |
+|---|---|---|
+| 2 | 58.65 / 77.81 | 55.12±3.07 / 77.23±0.51 |
+| **3（选定）** | **65.45 / 79.57** | 54.78±1.93 / 75.31±1.75 |
+| 5 | 64.81 / 79.07 | 47.28±8.47 / 72.23±3.53 |
+
+- k=2 时 LTC（`L10H10|L11H3`）**81.40/62.41**，优于 union 77.81/58.65；
+- k=3 时 LTC 只有 2 头，**无法同 k**，LTC 组跳过；
+- 按 val 规则（WGA +≥2pp、overall 不降）选 **k=3**：union 相对 baseline（76.81/55.64）WGA +9.81、overall +2.76。
+
+### W11：test 六组（k=3，唯一一次）
+
+| 方法 | overall | WGA |
+|---|---|---|
+| Baseline | 75.47 | 58.88 |
+| Water-only | **78.20** | **64.95** |
+| Land-only | 76.01 | 59.81 |
+| **Union** | **78.15** | **63.86** |
+| Random（3 seeds） | 74.54±1.43 | 54.60±1.57 |
+
+- union 显著优于 random（WGA +9.26pp），但 **water-only 的 WGA（64.95）高于 union（63.86）**，union 的优势不明确。
+- LTC 在 k=3 无法同 k；k=2 的 LTC 只在 val 上评过，test 未评。
+
+### W12：干预后换景/背景（val + test 换景）
+
+| split | 方向 | baseline Δ / 翻转 | union Δ / 翻转 |
+|---|---|---|---|
+| val | to_water | +0.0273 / 47.5% | +0.0195 / 30.0% |
+| val | to_land | +0.0307 / 45.0% | +0.0262 / 47.5% |
+| test | to_water | +0.0223 / 27.5% | +0.0139 / 20.0% |
+| test | to_land | +0.0247 / 35.0% | +0.0211 / 30.0% |
+
+背景（val）：union B1 77.98→**76.15**、B2 75.48→**73.89**（小幅代价，小于 LTC 的 −4.25/−2.17）。
+**test 背景复评未完成**：28 脚本后台进程退出且未落盘（无日志/CSV 仍只有 val 16 行）；下次需重跑（建议加 `--batch-size` 或只跑 baseline/union 减少开销），不要重复启动。产物暂为 `bg_probe_intervene_laion.csv`（val）。
+
+### 产物
+
+- 选头：`head_scores_{water,land,bg_water,bg_land}_laion.csv`、`heads_water_laion.csv`、`head_overlap*_laion.csv`、`stability_spearman_laion.csv`
+- 六组：`shortcut_sets_{val,test}_laion.csv`
+- 换景/背景：`swap_score_intervene_laion.csv`、`bg_probe_intervene_laion.csv`
+- 均值缓存：`code/results/cache/head_means_train_seed42_laion.npz`
+- 图：`figures/w7/*_laion.png`、`w8/*_laion.png`、`w9/*_laion.png`、`w12/`
+
+---
+
+## 8. 结论与待决（重要）
+
+1. **LAION 选头很不稳定**（ρ 0.19/0.10，top-5 1/5），与 OpenAI 的 0.999 差距巨大；这说明 LAION 模型本身背景偏置弱、头分数噪声大。论文若用 LAION 主线，必须解释稳定性，或改用更稳健的选头（更多负组样本 / 合并负组 / 多次重采样取交集）。
+2. **union 未明显优于 water-only**：test water-only WGA 64.95 > union 63.86；val 两者 65.41 vs 65.45。任务书“并集应同时缓解两类误判”在 LAION 上证据不足。
+3. **同 k 的 LTC 对照缺失**：k=3 时 LTC 只有 2 头，无法同 k；k=2 时 LTC 在 val 上 81.40/62.41 > union 77.81/58.65。若坚持 k=3，需为 LTC 补第 3 个头（如 dynamic LTC 的 `(11,6)`），但这会改变“LTC 原方案”的定义，需登记。
+4. **test 已评一次（k=3）**：不能为了补 LTC 对照再随手重跑；任何 k/LTC 定义调整都需要重新登记。
+5. 下一步建议：先在 val 上决定“主线是否继续 LAION / 是否改用 water-only / 是否补 LTC 第 3 头”，再决定是否重评 test。

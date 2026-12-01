@@ -2,3 +2,6 @@ run_id,split,method,heads,k,n,overall,wga,g0,g1,g2,g3,check_a,check_b,check_c,st
 20261130_ablation_smoke_val_seed42,val,baseline,—,0,1199,0.793161,0.210526,0.556391,0.210526,0.982869,0.836910,4.95e-06,1,1,train,前向无干预；应与 B0 一致
 20261130_ablation_smoke_val_seed42,val,ltc3_mean,L11H3|L11H9|L9H6,3,1199,0.806505,0.233083,0.421053,0.233083,0.978587,0.907725,4.95e-06,1,1,train,前向 mean ablation；均值=train 数据集均值
 20261130_ablation_smoke_val_seed42,val,restore,—,0,1199,0.793161,0.210526,0.556391,0.210526,0.982869,0.836910,4.95e-06,1,1,train,撤销干预后复测（自检 C）
+20261201_ablation_smoke_val_seed42,val,baseline,—,0,1199,0.772310,0.526316,0.879699,0.526316,0.963597,0.620172,0.00e+00,1,1,train,前向无干预；应与 B0 一致
+20261201_ablation_smoke_val_seed42,val,ltc3_mean,L11H3|L11H9|L9H6,3,1199,0.780651,0.533835,0.842105,0.533835,0.955032,0.658798,0.00e+00,1,1,train,前向 mean ablation；均值=train 数据集均值
+20261201_ablation_smoke_val_seed42,val,restore,—,0,1199,0.772310,0.526316,0.879699,0.526316,0.963597,0.620172,0.00e+00,1,1,train,撤销干预后复测（自检 C）

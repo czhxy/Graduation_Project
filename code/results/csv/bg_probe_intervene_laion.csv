@@ -1,0 +1,17 @@
+run_id,split,set_name,method,heads,k,n,n_water_bg,n_land_bg,bg_acc,acc_water_bg,acc_land_bg,pred_water_rate,note
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,baseline,—,0,1199,599,600,0.779817,0.631052,0.928333,0.351126,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,baseline,—,0,1199,599,600,0.754796,0.552588,0.956667,0.297748,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,water,L11H6|L10H10|L4H2,3,1199,599,600,0.760634,0.599332,0.921667,0.338616,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,water,L11H6|L10H10|L4H2,3,1199,599,600,0.731443,0.505843,0.956667,0.274395,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,land,L0H10|L11H6|L0H2,3,1199,599,600,0.787323,0.652755,0.921667,0.365304,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,land,L0H10|L11H6|L0H2,3,1199,599,600,0.772310,0.594324,0.950000,0.321935,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,union,L11H6|L0H10|L10H10,3,1199,599,600,0.761468,0.597663,0.925000,0.336113,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,union,L11H6|L0H10|L10H10,3,1199,599,600,0.738949,0.522538,0.955000,0.283570,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,ltc,L11H3|L11H9|L9H6,3,1199,599,600,0.737281,0.532554,0.941667,0.295246,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,ltc,L11H3|L11H9|L9H6,3,1199,599,600,0.733111,0.500835,0.965000,0.267723,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,random_seed0,L8H5|L9H2|L1H0,3,1199,599,600,0.775646,0.631052,0.920000,0.355296,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,random_seed0,L8H5|L9H2|L1H0,3,1199,599,600,0.757298,0.555927,0.958333,0.298582,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,random_seed1,L3H0|L1H6|L5H8,3,1199,599,600,0.793995,0.676127,0.911667,0.381985,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,random_seed1,L3H0|L1H6|L5H8,3,1199,599,600,0.773978,0.594324,0.953333,0.320267,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B1 原图,random_seed2,L1H4|L2H1|L1H11,3,1199,599,600,0.790659,0.654424,0.926667,0.363636,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预
+20261201_bg_probe_intervene_val_k3_seed42_laion,val,B2 去前景,random_seed2,L1H4|L2H1|L1H11,3,1199,599,600,0.773144,0.585977,0.960000,0.312761,W12 背景识别复评；与 bg_probe.csv 同口径，只多干预

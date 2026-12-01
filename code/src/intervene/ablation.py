@@ -65,7 +65,7 @@ class _AblatedMHA(torch.nn.Module):
     def forward(self, query, key=None, value=None, need_weights=False, attn_mask=None):
         mha = self.mha
         # 开关关闭时直接调用原模块，保证与不挂 hook 的 logits 逐位一致（S60-4）
-        if not getattr(self.ablator, "enabled", True):
+        if not getattr(self.ablator, "enabled", True) and not getattr(self.ablator, "collect_mode", False):
             if key is None:
                 key = value = query
             return mha(query, key, value, need_weights=need_weights, attn_mask=attn_mask)

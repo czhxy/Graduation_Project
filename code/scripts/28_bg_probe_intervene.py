@@ -157,14 +157,19 @@ def main():
     ap.add_argument("--allow-test", action="store_true")
     ap.add_argument("--k", type=int, default=2)
     ap.add_argument("--random-seeds", type=int, nargs="+", default=[0, 1, 2])
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
+    ap.add_argument("--head-means", default=None, help="LAION 头均值缓存路径")
     args = ap.parse_args()
     if args.split == "test" and not args.allow_test:
         raise SystemExit("测试集背景识别只评一次（W12）；确认后加 --allow-test")
 
     t_all = time.time()
     cfg = read_config(args.config)
+    suffix = f"_{args.tag}" if args.tag else ""
     run_id = (f"{datetime.now():%Y%m%d}_bg_probe_intervene_{args.split}"
-              f"_k{args.k}_seed{cfg['seed']}")
+              f"_k{args.k}_seed{cfg['seed']}{suffix}")
 
     log("=" * 80)
     log("W12：背景识别复评（B1 原图 / B2 去前景，6 组干预）")
@@ -179,9 +184,14 @@ def main():
     random.seed(cfg["seed"])
     use_cuda = torch.cuda.is_available() and cfg["device"] in ("auto", "cuda")
     device = torch.device("cuda" if use_cuda else "cpu")
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+    else:
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -202,13 +212,14 @@ def main():
                                      transform=pre, fill="black")
     log(f"[2] 样本：B1/B2 各 {len(ds_b1)} 张（{args.split}）")
 
-    cache = cfg["results_dir"] / "cache" / f"head_means_train_seed{cfg['seed']}.npz"
+    cache = Path(args.head_means).resolve() if args.head_means else (
+        cfg["results_dir"] / "cache" / f"head_means_train_seed{cfg['seed']}{suffix}.npz")
     if not cache.exists():
         raise SystemExit(f"缺少均值缓存 {cache}，先跑 21_ablation_smoke.py")
     means = torch.from_numpy(np.load(cache)["means"])
 
-    water = load_top(CSV_DIR / "head_scores_bg_water.csv", args.k)
-    land = load_top(CSV_DIR / "head_scores_bg_land.csv", args.k)
+    water = load_top(CSV_DIR / f"head_scores_bg_water{suffix}.csv", args.k)
+    land = load_top(CSV_DIR / f"head_scores_bg_land{suffix}.csv", args.k)
     union = []
     for i in range(args.k):
         for lst in (water, land):
@@ -266,7 +277,8 @@ def main():
     if orig_path.exists():
         with open(orig_path, newline="", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                if r["split"] == args.split and r["set"] in ("original", "foreground_removed"):
+                if r["split"] == args.split and r["set"] in ("original", "foreground_removed") \
+                        and (not args.tag or args.tag in r.get("run_id", "")):
                     orig["B1 原图" if r["set"] == "original" else "B2 去前景"] = r
     for r in rows_out:
         if r["method"] != "baseline":
@@ -276,7 +288,7 @@ def main():
             log(f"    {r['set_name']}: 复评 bg_acc={r['bg_acc']} / 原基线={float(o['bg_acc']):.6f} "
                 f"| 差={float(r['bg_acc']) - float(o['bg_acc']):+.2e}")
 
-    csv_path = CSV_DIR / "bg_probe_intervene.csv"
+    csv_path = CSV_DIR / f"bg_probe_intervene{suffix}.csv"
     old = []
     if csv_path.exists():
         with open(csv_path, newline="", encoding="utf-8") as f:
@@ -288,7 +300,7 @@ def main():
         w.writerows(old)
     log(f"\n[5] CSV → {csv_path.relative_to(ROOT)}（{len(rows_out)} 行）")
 
-    png = cfg["figures_dir"] / "w12" / "bg_probe_intervene.png"
+    png = cfg["figures_dir"] / "w12" / f"bg_probe_intervene{suffix}.png"
     plot(rows_out, png)
     log(f"    图   → {png.relative_to(ROOT)}")
 

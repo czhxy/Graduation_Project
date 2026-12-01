@@ -166,13 +166,17 @@ def main():
     ap.add_argument("--orthogonalize", action="store_true",
                     help="把背景方向投影到与类别方向正交的子空间（剔除类别分量）")
     ap.add_argument("--batch-size", type=int, default=16)
+    ap.add_argument("--pretrained", default="openai",
+                    help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
+    ap.add_argument("--tag", default="", help="输出后缀，如 laion")
     args = ap.parse_args()
 
     t_all = time.time()
     cfg = read_config(args.config)
     tag = "orth" if args.orthogonalize else "plain"
+    suffix = f"_{args.tag}" if args.tag else ""
     run_id = (f"{datetime.now():%Y%m%d}_background_heads_{args.select_split}"
-              f"_{tag}_seed{cfg['seed']}")
+              f"_{tag}_seed{cfg['seed']}{suffix}")
 
     log("=" * 80)
     log("TextSpan 式背景方向头定位（W7–W9）")
@@ -190,9 +194,14 @@ def main():
     device = torch.device("cuda" if use_cuda else "cpu")
     log(f"[1] 设备：{device}")
 
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32")
+    if args.pretrained == "openai":
+        model = open_clip.load_openai_model(
+            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
+            device=str(device), precision="fp32")
+    else:
+        model, _, _ = open_clip.create_model_and_transforms(
+            cfg["model_name"], pretrained=args.pretrained,
+            device=str(device), precision="fp32")
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -260,12 +269,12 @@ def main():
         prefix = "head_scores_bgo" if args.orthogonalize else "head_scores_bg"
         title_suffix = "（类别正交化）" if args.orthogonalize else ""
         for name in ("water", "land"):
-            path = csv_dir / f"{prefix}_{name}.csv"
+            path = csv_dir / f"{prefix}_{name}{suffix}.csv"
             write_csv(path, res[name]["score"], res[name]["score_dir_only"],
                       res[name]["n"], run_id, args.select_split,
                       f"TextSpan 背景方向评分{title_suffix}；k 在验证集定")
             log(f"\n[7] CSV → {path.relative_to(ROOT)}")
-            png = fig_dir / f"{prefix}_{name}.png"
+            png = fig_dir / f"{prefix}_{name}{suffix}.png"
             plot(res[name]["score"],
                  f"{DIRECTION_CN[name]}：TextSpan 背景方向分数{title_suffix}", png)
             log(f"    图   → {png.relative_to(ROOT)}")

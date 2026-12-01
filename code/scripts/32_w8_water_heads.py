@@ -23,6 +23,7 @@
 【LTC 论文报告的 ViT-B/16 Waterbirds 头】（来源：LTC 2026 中英对照 v1，
     Z_SY/Z_Y/Z_S 最强状态 L10H10 / L11H5 / L11H6；代码 s_heads (10,10),(11,3)）
 """
+import argparse
 import csv
 import statistics
 from pathlib import Path
@@ -109,8 +110,12 @@ def plot_topk(neg, out_png):
 
 
 def main():
-    neg = read_csv("head_scores_water.csv")
-    bg = read_csv("head_scores_bg_water.csv")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
+    args = ap.parse_args()
+    suffix = f"_{args.tag}" if args.tag else ""
+    neg = read_csv(f"head_scores_water{suffix}.csv")
+    bg = read_csv(f"head_scores_bg_water{suffix}.csv")
     bg_map = {(int(r["layer"]), int(r["head"])): r for r in bg}
 
     # ---- 1. 手册格式的 P_S^water 名单 ----
@@ -131,7 +136,7 @@ def main():
             "note": "P_S^water 候选；score_cont=连续σ，score_ltc=LTC 计数口径",
         })
     rows.sort(key=lambda x: int(x["rank_cont"]))
-    with open(CSV_DIR / "heads_water.csv", "w", newline="", encoding="utf-8") as f:
+    with open(CSV_DIR / f"heads_water{suffix}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
@@ -151,7 +156,7 @@ def main():
             "in_proj_top5": int(int(r["rank_cont"]) <= 5),
             "in_bg_top5": int(int(b["rank"]) <= 5),
         })
-    with open(CSV_DIR / "heads_water_ltc_compare.csv", "w",
+    with open(CSV_DIR / f"heads_water_ltc_compare{suffix}.csv", "w",
               newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(cmp_rows[0].keys()))
         w.writeheader()
@@ -164,7 +169,7 @@ def main():
               + ("  ← 重合" if r["in_proj_top5"] or r["in_bg_top5"] else ""))
 
     # ---- 3. 稳定性（读 25 的结果）----
-    stab = [r for r in read_csv("stability_spearman.csv")
+    stab = [r for r in read_csv(f"stability_spearman{suffix}.csv")
             if r["direction"] == "water"]
     if stab:
         vals = [float(r["spearman_vs_full"]) for r in stab]
@@ -174,9 +179,9 @@ def main():
               f"top-5 重合 {statistics.mean(t5):.1f}/5")
 
     # ---- 4. 图 ----
-    plot_heatmap(neg, OUT_FIG / "heatmap_water.png")
-    plot_topk(neg, OUT_FIG / "topk_water.png")
-    print("\n图：", OUT_FIG / "heatmap_water.png", "|", OUT_FIG / "topk_water.png")
+    plot_heatmap(neg, OUT_FIG / f"heatmap_water{suffix}.png")
+    plot_topk(neg, OUT_FIG / f"topk_water{suffix}.png")
+    print("\n图：", OUT_FIG / f"heatmap_water{suffix}.png", "|", OUT_FIG / f"topk_water{suffix}.png")
 
     # ---- 5. 一句话解释 ----
     print("\n一句话对照结论：")
