@@ -3,7 +3,7 @@
 > **建立**：2026-12-01 00:00（W2）
 > **依据**：用户要求以 **LAION** 为主线重跑 W7–W12（“AION”按笔误处理，实际为 LAION `laion2b_s34b_b88k`）。
 > **用途**：本次 10 分钟内无法跑完，作为断点记录；下一次会话从这里继续，不要从头重来。
-> **2026-12-01 更新**：W7–W12 已全部跑通（LAION，k=3，**MA-only**）；LTC 第 3 头 val/test 与背景 test 均已完成。**关键结果：val LTC-3heads 83.74/66.17 > union 79.57/65.45；test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 未胜 LTC，也未胜 water-only（64.95）**。**同日修正 W8/W9**：原文件误用 OpenAI 动态 LTC 头，已改为 LAION 官方 `[(10,10),(11,3),(11,6)]` 重跑；修正后 union top-3+top-3 **覆盖全部 LTC 头**，另多出 `(11,2)/(11,4)`，没有少 LTC 头。结果见 §7，问题/结论见 §8。**最终结论口径已改为 MA+KI（方案B，ADR-019）；本记录 MA-only 结果仅作参考。**
+> **2026-12-01 更新**：W7–W12 已全部跑通（LAION，k=3，**MA-only**）；LTC 第 3 头 val/test 与背景 test 均已完成。**关键结果：val LTC-3heads 83.74/66.17 > union 79.57/65.45；test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 未胜 LTC，也未胜 water-only（64.95）**。**同日修正 W8/W9**：原文件误用 OpenAI 动态 LTC 头，已改为 LAION 官方 `[(10,10),(11,3),(11,6)]` 重跑；修正后 union top-3+top-3 **覆盖全部 LTC 头**，另多出 `(11,2)/(11,4)`，没有少 LTC 头。结果见 §7，问题/结论见 §8。**最终结论口径已改为 MA+KI（方案B，ADR-019）；方案B val/test 已完成：test LTC 78.56/73.13 > union 78.70/71.71 ≈ water 78.65/71.49 > random 78.00/66.92（WGA 排序）；本记录 MA-only 结果仅作参考。**
 > **关联**：`docs/13_LAION复刻LTC执行计划.md`、`paper/00_开题/W04_LAION+KI_复刻结果_2026-11-30.md`、`report/W04_2026-12-01_LAION基线复刻.docx`。
 
 ---
@@ -248,6 +248,31 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 - **test 未跑**：方案B test 需第三次登记；本表仅 val。
 - 产物：`code/results/csv/shortcut_sets_val_laion_maki.csv`、`logs/20261201_maki_sets_val_k3_accept2.txt`。
 
+### 方案B test round3 登记（2026-12-01，用户确认）
+
+- **目的**：方案B（全组统一 MA+KI）的 test 主结果；MA-only test 已评 2 次，这是 LAION 主线第 3 次、也是方案B 的唯一一次 test。
+- **配置**：k=3；所有臂（union/water/land/LTC-3heads/random）统一 `MA + KI`；`Z_Y=[(11,5),(10,2)]`、`accept_no=2`、同强度；PRS 口径（`ablate` + `rs_ortho`）。
+- **run_id**：`20261201_maki_sets_test_k3_accept2`
+- **产物**：`code/results/csv/shortcut_sets_test_laion_maki.csv`、`logs/20261201_maki_sets_test_k3_accept2.txt`
+- **纪律**：只跑一次，之后不再重跑；结果写入本节并更新 §8。
+
+**方案B test 结果（k=3，5,794）**
+
+| 方法 | overall | WGA |
+|---|---|---|
+| Baseline | 75.46 | 58.85 |
+| water-only + KI | 78.65 | 71.49 |
+| land-only + KI | 78.37 | 68.74 |
+| **union + KI** | **78.70** | **71.71** |
+| **LTC-3heads + KI** | **78.56** | **73.13** |
+| Random + KI（3 seeds） | 78.00±0.10 | 66.92±0.12 |
+
+**结论**：
+- **LTC 的 WGA 最高（73.13）**，比 union（71.71）高 **+1.42pp**；union 的 overall 略高（78.70 vs 78.56，+0.14pp）。
+- union 比 water-only 略高（WGA +0.22pp、overall +0.05pp），不再是“union 不如 water-only”的强负结果，但 **union 仍未胜 LTC**。
+- random+KI 66.92±0.12，明显低于所有定向臂，说明 KI 本身不是全部收益来源。
+- 方案B 结论：**LTC > union ≈ water-only > random（WGA）**；论文主表可写 MA+KI 的 LTC 主线，union 作为第二/负结果对照。
+
 ### W12：干预后换景/背景（val + test 换景）
 
 | split | 方向 | baseline Δ / 翻转 | union Δ / 翻转 |
@@ -301,4 +326,4 @@ union 的背景识别代价（−1.59/−0.79）明显小于 LTC（−10.42/−9
    术语：MA=mean ablation（不是评估/分析）；KI=knowledge injection（不是知识整合/蒸馏）。
 4. **test 已评 2 次**：round1（无 LTC）与 round2（加 LTC-3heads）；**不再重跑**。任何 k/LTC 定义调整都需要重新登记。
 5. **当前证据不支持“并集优于 LTC”**：test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 也未超过 water-only（64.95）。
-6. **最终结论口径已定（ADR-019）**：主表以 **MA+KI 的 LTC（方案B）** 为主线，所有对比臂统一加 KI；上述 MA-only 结果仅作参考佐证。方案B 尚未跑：val 先行，test 需第三次登记。
+6. **最终结论口径（ADR-019）**：主表以 **MA+KI 的 LTC（方案B）** 为主线，所有对比臂统一加 KI；MA-only 仅作参考佐证。**方案B val/test 均已完成**：test LTC 78.56/73.13、union 78.70/71.71、water 78.65/71.49、random 78.00/66.92。结论：**LTC WGA 最高，union 第二且略高于 water-only；union 仍未胜 LTC**。
