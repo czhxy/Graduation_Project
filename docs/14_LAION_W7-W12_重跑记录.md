@@ -229,6 +229,25 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 
 **结论**：同 k=3 下 **val LTC-3heads 83.74/66.17 > union 79.57/65.45；test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60**；union 也未超过 water-only（val 65.41 / test 64.95）。任务书要求的“同头数比较并集与 LTC”在本数据上**不支持并集优于 LTC**。
 
+### 方案B val：全组统一 MA+KI（2026-12-01）
+
+- 实现：`47_eval_ma_ki_sets.py`，PRS 口径：`ablate(选中头→均值)` + `rs_ortho(目标头 Z_Y, accept_no=2)`；**所有臂共用** `Z_Y=[(11,5),(10,2)]`。
+- 目的：主表方案B，MA-only 只作参考。
+- 结果（val 1,199）：
+
+| 方法 | overall | WGA |
+|---|---|---|
+| Baseline | 76.81 | 55.64 |
+| water-only + KI | 80.73 | 74.03 |
+| land-only + KI | 79.65 | 71.24 |
+| **union + KI** | **80.73** | **74.03** |
+| **LTC-3heads + KI** | **80.90** | **75.32** |
+| Random + KI（3 seeds） | 79.46±0.13 | 69.67±0.12 |
+
+- **结论（val）**：全组统一 KI 后，**LTC 75.32 > union 74.03 ≈ water-only 74.03 > random 69.67**；`union` 仍未胜 LTC，也未胜 water-only。负结果在方案B 下依然成立。
+- **test 未跑**：方案B test 需第三次登记；本表仅 val。
+- 产物：`code/results/csv/shortcut_sets_val_laion_maki.csv`、`logs/20261201_maki_sets_val_k3_accept2.txt`。
+
 ### W12：干预后换景/背景（val + test 换景）
 
 | split | 方向 | baseline Δ / 翻转 | union Δ / 翻转 |
