@@ -3,7 +3,7 @@
 > **建立**：2026-12-01 00:00（W2）
 > **依据**：用户要求以 **LAION** 为主线重跑 W7–W12（“AION”按笔误处理，实际为 LAION `laion2b_s34b_b88k`）。
 > **用途**：本次 10 分钟内无法跑完，作为断点记录；下一次会话从这里继续，不要从头重来。
-> **2026-12-01 更新**：W7–W12 已全部跑通（LAION，k=3）；LTC 第 3 头 test round2 与背景 test 均已完成。**关键结果：LTC-3heads test 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 未胜 LTC，也未胜 water-only（64.95）**。结果见 §7，问题/结论见 §8。
+> **2026-12-01 更新**：W7–W12 已全部跑通（LAION，k=3）；LTC 第 3 头 val/test 与背景 test 均已完成。**关键结果：val LTC-3heads 83.74/66.17 > union 79.57/65.45；test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 未胜 LTC，也未胜 water-only（64.95）**。结果见 §7，问题/结论见 §8。
 > **关联**：`docs/13_LAION复刻LTC执行计划.md`、`paper/00_开题/W04_LAION+KI_复刻结果_2026-11-30.md`、`report/W04_2026-12-01_LAION基线复刻.docx`。
 
 ---
@@ -218,7 +218,7 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 | **LTC-3heads** | **81.17** | **65.11** |
 | Random（3 seeds） | 74.54±1.43 | 54.60±1.57 |
 
-**结论**：同 k=3 下 **LTC（81.17/65.11）> union（78.15/63.86）> random（74.54/54.60）**；union 也未超过 water-only（64.95）。任务书要求的“同头数比较并集与 LTC”在本数据上**不支持并集优于 LTC**。
+**结论**：同 k=3 下 **val LTC-3heads 83.74/66.17 > union 79.57/65.45；test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60**；union 也未超过 water-only（val 65.41 / test 64.95）。任务书要求的“同头数比较并集与 LTC”在本数据上**不支持并集优于 LTC**。
 
 ### W12：干预后换景/背景（val + test 换景）
 
@@ -257,6 +257,6 @@ union 的背景识别代价（−1.59/−0.79）小于 LTC（−3.45/−2.40）�
 
 1. **LAION 选头很不稳定**（ρ 0.19/0.10，top-5 1/5），与 OpenAI 的 0.999 差距巨大；这说明 LAION 模型本身背景偏置弱、头分数噪声大。论文若用 LAION 主线，必须解释稳定性，或改用更稳健的选头（更多负组样本 / 合并负组 / 多次重采样取交集）。
 2. **union 未明显优于 water-only**：test water-only WGA 64.95 > union 63.86；val 两者 65.41 vs 65.45。任务书“并集应同时缓解两类误判”在 LAION 上证据不足。
-3. **同 k 的 LTC 对照已完成**：LTC-3heads test **81.17/65.11 > union 78.15/63.86**；在论文里必须写明“LTC-3heads = 官方 `pred_biased_cls_heads` 扩展头集合 `[(10,10),(11,3),(11,6)]`”。
+3. **同 k 的 LTC 对照已完成**：val LTC-3heads **83.74/66.17 > union 79.57/65.45**；test **81.17/65.11 > union 78.15/63.86**。论文里必须写明“LTC-3heads = LTC 的 **MA（mean ablation）** 方法 + 官方 `pred_biased_cls_heads` 扩展头集合 `[(10,10),(11,3),(11,6)]`；**不是完整 LTC（MA+KI）**”。
 4. **test 已评 2 次**：round1（无 LTC）与 round2（加 LTC-3heads）；**不再重跑**。任何 k/LTC 定义调整都需要重新登记。
 5. **当前证据不支持“并集优于 LTC”**：test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 也未超过 water-only（64.95）。下一步必须决定：① 是否继续 LAION 主线；② 是否改为 water-only 或 LTC-3heads 作为主方法；③ 是否把“并集不优”写成负结果/诊断结论。
