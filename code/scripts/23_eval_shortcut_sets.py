@@ -15,7 +15,7 @@
         water    : 水面捷径 top-k（score_cont 排名）
         land     : 陆地捷径 top-k
         union    : 水面 ∪ 陆地 去重；若 |U| < k，则 k 降到 |U| 并重跑所有组
-        ltc      : LTC 复现选出的 3 头按原顺序取前 k'（同 k 对比）
+        ltc      : OpenAI 动态 LTC 3 头按原顺序取前 k'（同 k 对比；非论文固定头）
         random   : 从 144 头中排除 union 后随机抽 k'（≥3 种子，报均值±sd）
     这样回答「并集是否优于 LTC」「定向选头是否超过随机波动」。
 
@@ -53,7 +53,7 @@ from src.eval.zeroshot import (                     # noqa: E402
 from src.intervene import HeadAblator               # noqa: E402
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
-LTC_HEADS = [(11, 3), (11, 9), (9, 6)]              # LTC 复现（train 选头，2026-11-30）
+LTC_HEADS = [(11, 3), (11, 9), (9, 6)]              # OpenAI 动态选头（2026-11-30；非论文固定头）
 ALL_HEADS = [(l, h) for l in range(12) for h in range(12)]
 
 lines = []

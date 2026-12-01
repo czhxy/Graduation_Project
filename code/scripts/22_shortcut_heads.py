@@ -26,7 +26,9 @@
 【纪律】
     - 只在 train/val 上选头；不碰 test。
     - 本脚本只输出「排序与候选集合」，k 的最终确定在验证集上做（W10）。
-    - 与 LTC 复现的 3 头 [(11,3),(11,9),(9,6)] 对照，仅作 sanity check。
+    - 与**同一权重**的 LTC-MA 3 头对照，仅作 sanity check：
+      LAION 主线 = 官方 [(10,10),(11,3),(11,6)]；OpenAI 参照 = 本数据动态选头
+      [(11,3),(11,9),(9,6)]。跨权重头编号不可比。
 
 常用命令：
     python code/scripts/22_shortcut_heads.py --limit 256    # 冒烟
@@ -53,8 +55,17 @@ from src.eval.zeroshot import build_text_embeddings  # noqa: E402
 from src.scoring.negroups import DIRECTIONS, accumulate_scores  # noqa: E402
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
-LTC_REF_HEADS = [(11, 3), (11, 9), (9, 6)]
+# 每个权重的 LTC-MA 头集合；只在同一权重内对照。
+LTC_HEADS_BY_WEIGHT = {
+    "laion": [(10, 10), (11, 3), (11, 6)],   # 官方 pred_biased_cls_heads（主线）
+    "openai": [(11, 3), (11, 9), (9, 6)],   # 本数据 OpenAI train 动态选头（参照）
+}
+WEIGHT_LABEL = {"laion": "LAION（主线）", "openai": "OpenAI（参照）"}
 DIRECTION_CN = {"water": "水面捷径（陆鸟·水面）", "land": "陆地捷径（水鸟·陆地）"}
+
+
+def resolve_weight(pretrained):
+    return "laion" if "laion" in (pretrained or "").lower() else "openai"
 
 lines = []
 
@@ -182,6 +193,8 @@ def main():
     t_all = time.time()
     cfg = read_config(args.config)
     suffix = f"_{args.tag}" if args.tag else ""
+    weight = resolve_weight(args.pretrained)
+    ltc_heads = LTC_HEADS_BY_WEIGHT[weight]
     run_id = f"{datetime.now():%Y%m%d}_shortcut_heads_{args.select_split}_seed{cfg['seed']}{suffix}"
 
     log("=" * 80)
@@ -251,9 +264,9 @@ def main():
             log(f"    {rank:>4} {l:>4} {h:>4} {r['score_cont'][l, h]:>11.5f} "
                 f"{r['score_ltc'][l, h]:>10.5f}")
 
-        log("    与 LTC 复现 3 头对照（只作 sanity check）：")
+        log(f"    与 {WEIGHT_LABEL[weight]} LTC-MA 3 头对照（同权重 sanity check）：")
         rank_cont = {k: i for i, k in enumerate(order.tolist(), 1)}
-        for (l, h) in LTC_REF_HEADS:
+        for (l, h) in ltc_heads:
             k = l * r["score_cont"].shape[1] + h
             log(f"      L{l}H{h}: score_cont={r['score_cont'][l, h]:.5f} "
                 f"（rank {rank_cont[k]}/144，LTC 口径分数 {r['score_ltc'][l, h]:.5f}）")

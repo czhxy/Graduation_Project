@@ -56,8 +56,18 @@ CONFIG = ROOT / "code" / "configs" / "base.yaml"
 QC_CSV = ROOT / "code" / "results" / "csv" / "swap_qc.csv"
 CSV_DIR = ROOT / "code" / "results" / "csv"
 BG_CLASS = {"to_water": 1, "to_land": 0}       # 背景一致类别
-LTC_HEADS = [(11, 3), (11, 9), (9, 6)]
+LTC_HEADS_BY_WEIGHT = {
+    "laion": [(10, 10), (11, 3), (11, 6)],   # 论文主线：官方 pred_biased_cls_heads
+    "openai": [(11, 3), (11, 9), (9, 6)],   # 参照：OpenAI 动态选头
+}
 ALL_HEADS = [(l, h) for l in range(12) for h in range(12)]
+
+
+def resolve_ltc_heads(pretrained, override):
+    if override:
+        return [tuple(int(x) for x in s.split(","))
+                for s in override.split(";") if s.strip()]
+    return LTC_HEADS_BY_WEIGHT["laion" if "laion" in (pretrained or "").lower() else "openai"]
 
 lines = []
 
@@ -212,6 +222,8 @@ def main():
                     help="覆盖 base.yaml 的 prompt_template")
     ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
     ap.add_argument("--head-means", default=None, help="LAION 头均值缓存路径")
+    ap.add_argument("--ltc-heads", default="",
+                    help="LTC 头，格式 '10,10;11,3;11,6'；默认按 --pretrained 自动选")
     args = ap.parse_args()
     if args.split == "test" and not args.allow_test:
         raise SystemExit("测试集换景只评一次（W12）；确认后加 --allow-test")
@@ -221,6 +233,7 @@ def main():
     if args.prompt_template:
         cfg["prompt_template"] = args.prompt_template
     suffix = f"_{args.tag}" if args.tag else ""
+    ltc_heads = resolve_ltc_heads(args.pretrained, args.ltc_heads)
     run_id = (f"{datetime.now():%Y%m%d}_swap_intervene_{args.split}"
               f"_k{args.k}_seed{cfg['seed']}{suffix}")
 
@@ -277,7 +290,7 @@ def main():
             if i < len(lst) and lst[i] not in union:
                 union.append(lst[i])
     union = union[:args.k]
-    ltc = LTC_HEADS[:args.k]
+    ltc = ltc_heads[:args.k]
 
     groups = {
         "baseline": [],

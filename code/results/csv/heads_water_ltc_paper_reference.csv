@@ -1,0 +1,5 @@
+layer,head,ref_type,ref_desc,proj_rank_cont,proj_score_cont,proj_rank_ltc,proj_rank_bg_dir,note
+10,10,Z_SY,LAION 论文 Fig.12 虚假关联最强；官方 s_heads 首位,109,-0.000481,124,120,跨权重参考；仅索引；不得与 OpenAI 排名比较
+11,5,Z_Y,LAION 类别 Y 最强,5,0.003402,138,141,跨权重参考；仅索引；不得与 OpenAI 排名比较
+11,6,Z_S,LAION 背景 S 最强,12,0.001587,141,2,跨权重参考；仅索引；不得与 OpenAI 排名比较
+11,3,Z_SY,LAION 官方 s_heads 第二,1,0.010134,1,1,跨权重参考；仅索引；不得与 OpenAI 排名比较

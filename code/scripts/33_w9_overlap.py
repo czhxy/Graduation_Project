@@ -6,7 +6,8 @@
 【手册要求（S59）】
     1. 交集、并集 U、Jaccard、三类归属（只水面 / 只陆地 / 共有）
     2. 144 头按两组分数各排一次序，算 Spearman；再算 top-k 名单重合比例
-    3. 与 P_S^LTC 对照：拆分后多出哪些头、少了哪些
+    3. 与 P_S^LTC 对照：拆分后多出哪些头、少了哪些（P_S^LTC 必须取**同一权重**的头集合：
+       LAION 主线 = 官方 [(10,10),(11,3),(11,6)]；OpenAI 参照 = 本数据动态选头）
     4. 层/头分布叠加图（或 Venn）
     口径：不用算术平均；Jaccard 低时用 max / 分层配额（见手册备注）。
 
@@ -38,7 +39,21 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 C_WATER, C_LAND = "#e07b39", "#7b5ea7"
-LTC_HEADS = [(11, 3), (11, 9), (9, 6)]        # P_S^LTC（本数据 train 选头，仅 MA）
+
+# 每个权重的 LTC-MA 头集合；只在同一权重内比较。
+LTC_HEADS_BY_WEIGHT = {
+    # 论文主线：官方 pred_biased_cls_heads
+    "laion": [(10, 10), (11, 3), (11, 6)],
+    # 参照：OpenAI 本数据 train 动态选头
+    "openai": [(11, 3), (11, 9), (9, 6)],
+}
+WEIGHT_LABEL = {"laion": "LAION（主线）", "openai": "OpenAI（参照）"}
+
+
+def resolve_weight(tag, weight):
+    if weight != "auto":
+        return weight
+    return "laion" if "laion" in (tag or "").lower() else "openai"
 
 
 def read_csv(name):
@@ -144,8 +159,13 @@ def plot_map(w_top, l_top, out_png, k=10):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
+    ap.add_argument("--weight", default="auto", choices=["auto", "openai", "laion"],
+                    help="LTC 头集合口径；auto 按 tag 推断（含 laion → laion）")
     args = ap.parse_args()
     suffix = f"_{args.tag}" if args.tag else ""
+    weight = resolve_weight(args.tag, args.weight)
+    ltc_heads = LTC_HEADS_BY_WEIGHT[weight]
+    print(f"权重口径：{WEIGHT_LABEL[weight]}；LTC-MA 头={ltc_heads}")
     w_neg = load(f"head_scores_water{suffix}.csv", "score_cont")
     l_neg = load(f"head_scores_land{suffix}.csv", "score_cont")
     w_bg = load(f"head_scores_bg_water{suffix}.csv", "score")
@@ -185,15 +205,15 @@ def main():
     print(f"[S59] top-10 三类：共有 {len(both)} / 只水面 {len(w_only)} / 只陆地 {len(l_only)}"
           f"；共有头 {sorted(both)}")
 
-    # 4. 与 P_S^LTC 对照（拆分后多出/少了哪些）
-    ltc = set(LTC_HEADS)
+    # 4. 与同权重的 P_S^LTC 对照（拆分后多出/少了哪些）
+    ltc = set(ltc_heads)
     w3, l3 = top_set(w_neg, 3), top_set(l_neg, 3)
     split_union = w3 | l3
     more = sorted(split_union - ltc)
     less = sorted(ltc - split_union)
     summary.append(("ltc_compare", "top-3+top-3",
                     f"多出={more};少了={less}", f"LTC={sorted(ltc)}"))
-    print(f"[S59] 与 P_S^LTC 对照：拆分并集多出 {more}；少了 {less}")
+    print(f"[S59] 与 {WEIGHT_LABEL[weight]} P_S^LTC 对照：拆分并集多出 {more}；少了 {less}")
 
     # 5. 每头归属表
     rows = []

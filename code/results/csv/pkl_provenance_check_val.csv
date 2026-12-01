@@ -1,0 +1,21 @@
+section,item,value
+labels,openai_pkl_vs_laion_pkl_labels_identical,True
+image,"cos(openai_pkl, OpenAI模型)",1.0000±0.0000
+image,"cos(openai_pkl, LAION模型)",-0.0303±0.0142
+image,"cos(laion_pkl, LAION模型)",1.0000±0.0000
+image,"cos(laion_pkl, OpenAI模型)",-0.0303±0.0142
+image,"cos(OpenAI模型, LAION模型) 图像间",-0.0303±0.0142
+text,openai_pkl分类器 vs OpenAI(有冠词prompt),"landbird=0.9947, waterbird=0.9942"
+text,openai_pkl分类器 vs OpenAI(无冠词prompt),"landbird=0.9682, waterbird=0.9534"
+text,openai_pkl分类器 vs LAION(有冠词prompt),"landbird=0.0022, waterbird=0.0480"
+text,laion_pkl分类器 vs LAION(有冠词prompt),"landbird=1.0000, waterbird=1.0000"
+text,laion_pkl分类器 vs LAION(无冠词prompt),"landbird=0.9169, waterbird=0.8783"
+text,laion_pkl分类器 vs OpenAI(有冠词prompt),"landbird=-0.0004, waterbird=0.0443"
+text,openai_pkl分类器 vs 任务书prompt(OpenAI),"landbird=1.0000, waterbird=1.0000"
+text,laion_pkl分类器 vs 任务书prompt(LAION),"landbird=0.9834, waterbird=0.9844"
+baseline,openai_pkl + OpenAI分类器(官方prompt),"acc=79.32% WGA=21.05% groups={'landbird_on_land': 0.9829, 'landbird_on_water': 0.8369, 'waterbird_on_land': 0.2105, 'waterbird_on_water': 0.5564}"
+baseline,openai_pkl + LAION分类器(官方prompt),"acc=77.15% WGA=0.00% groups={'landbird_on_land': 0.9914, 'landbird_on_water': 0.985, 'waterbird_on_land': 0.0, 'waterbird_on_water': 0.0226}"
+baseline,laion_pkl + LAION分类器(官方prompt),"acc=76.81% WGA=55.64% groups={'landbird_on_land': 0.9572, 'landbird_on_water': 0.603, 'waterbird_on_land': 0.5564, 'waterbird_on_water': 0.8947}"
+baseline,laion_pkl + OpenAI分类器(官方prompt),"acc=25.60% WGA=8.57% groups={'landbird_on_land': 0.0857, 'landbird_on_water': 0.0858, 'waterbird_on_land': 0.8421, 'waterbird_on_water': 0.8647}"
+baseline,openai_pkl + 任务书prompt分类器,"acc=79.32% WGA=21.05% groups={'landbird_on_land': 0.9829, 'landbird_on_water': 0.8369, 'waterbird_on_land': 0.2105, 'waterbird_on_water': 0.5564}"
+baseline,laion_pkl + 任务书prompt分类器,"acc=25.60% WGA=8.57% groups={'landbird_on_land': 0.0857, 'landbird_on_water': 0.0858, 'waterbird_on_land': 0.8421, 'waterbird_on_water': 0.8647}"

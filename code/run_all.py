@@ -42,7 +42,7 @@ STEPS = [
          script="16_swap_score.py", args=["--split", "test", "--allow-test"], test=True),
     dict(id="s46", name="test 基线复算", interp="clipbg", script="17_s46_recheck.py",
          test=True),
-    dict(id="ltc", name="LTC 复现（仅 MA）", interp="ltc", script="18_ltc_repro_eval.py"),
+    dict(id="ltc", name="LTC-MA 动态选头（PRS 贡献编辑，OpenAI）", interp="ltc", script="18_ltc_repro_eval.py"),
     dict(id="b4", name="B4 头评分 demo", interp="clipbg", script="20_head_scores_demo.py"),
     dict(id="ablation", name="消融体检", interp="clipbg", script="21_ablation_smoke.py"),
     dict(id="heads_neg", name="负组对比选头", interp="clipbg", script="22_shortcut_heads.py"),
@@ -64,8 +64,11 @@ STEPS = [
          test=True),
     dict(id="bg_intervene", name="背景识别复评", interp="clipbg",
          script="28_bg_probe_intervene.py"),
-    dict(id="tables", name="生成论文表格", interp="clipbg",
-         script="29_make_result_tables.py"),
+    dict(id="tables_laion", name="LAION 主表(k=3, MA+KI)", interp="clipbg",
+         script="29_make_result_tables.py", args=["--tag", "laion"]),
+    # OpenAI 对照表：保留作骨干敏感性对比，不是 LAION 主表
+    dict(id="tables_openai_ref", name="OpenAI 对照表(k=2)", interp="clipbg",
+         script="29_make_result_tables.py", args=["--tag", "openai"]),
     dict(id="audit", name="实验账本审计", interp="clipbg", script="30_audit_results.py"),
 ]
 

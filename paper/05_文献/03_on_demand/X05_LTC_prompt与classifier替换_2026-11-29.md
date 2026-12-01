@@ -1,4 +1,4 @@
-# X05 LTC 复现：prompt 的作用与 classifier 替换
+# X05 OpenAI pkl：prompt 的作用与 classifier 替换
 
 > **日期**：2026-11-29
 > **关联**：`paper/05_文献/01_core/02_CLIP_2021_精读笔记.md`（CLIP 张量流）、`docs/12_LTC代码部署说明.md`（LTC 部署）
@@ -34,7 +34,7 @@ I_e @ T_e^T → [1, K] → softmax → argmax
 
 ## 2. 为什么要替换 LTC pkl 里的 classifier
 
-LTC 的 `compute_prs.py` 把每条图像的头/层贡献存进 pkl，同时存一个 `classifier`（`512×2`，两条文本向量）。官方实现使用的 prompt 是：
+本项目用官方 `compute_prs.py` 在 **OpenAI 权重**上把每条图像的头/层贡献存进 pkl，同时存一个 `classifier`（`512×2`，两条文本向量）。官方实现使用的 prompt 是：
 
 ```text
 "A photo of landbird"   /   "A photo of waterbird"
@@ -99,4 +99,4 @@ pkl 字段：
 
 - **不是复现论文的绝对数字**：论文用 LAION 权重与官方 prompt，头编号也是那套设置下选的；本项目是“OpenAI ViT-B/16 + 任务书 prompt”下的重新定位，符合任务书“以预训练 CLIP ViT-B/16 为对象复现 LTC 定位与抑制”，但论文中必须写明是同口径适配，不能声称复现了论文的原始头编号。
 - 若目标是复现论文表格数字，应使用官方 prompt/LAION；若目标是本项目的方法对照基线，必须使用任务书 prompt。
-- 2026-11-30 状态：train/val/test 的 PRS 均已完成（1.5 GB / 368 MB / 1.86 GB），保存已改为预分配数组；train 选 3 头后，val LTC 80.98%/WGA 25.56%（baseline 79.32/21.05），test 81.50%/28.82%（baseline 79.39/23.52）。完整结果见 `code/results/csv/ltc_repro.csv`。
+- 2026-11-30 状态：train/val/test 的 PRS 均已完成（1.5 GB / 368 MB / 1.86 GB），保存已改为预分配数组；train 动态选 3 头后，val **PRS 贡献编辑** 80.98%/WGA 25.56%（baseline 79.32/21.05），test 81.50%/28.82%（baseline 79.39/23.52）。完整结果见 `code/results/csv/ltc_repro.csv`；**这是表征贡献编辑，不是前向 MA**。

@@ -1,20 +1,26 @@
 # -*- coding: utf-8 -*-
-"""LTC 复现：在 train 上选头，在 val/test 上做 mean ablation 评估。
+"""LTC-MA 方法在 OpenAI 权重上的动态选头 + PRS 表征贡献编辑评估。
 
 在 ltc 环境运行（第三方代码依赖 torch 2.4 / transformers 4.44）：
     F:\\anaconda\\envs\\ltc\\python.exe code/scripts/18_ltc_repro_eval.py
 
-前置：已经用官方 compute_prs.py 生成
+前置：已经用官方 compute_prs.py 生成（**OpenAI 权重**）
     third_party/CLIP_LTC/output_dir/binary_waterbirds/ViT-B-16.pkl      (train)
     .../ViT-B-16_val.pkl                                                (val)
     .../ViT-B-16_test.pkl                                               (test)
-并且三个 pkl 的 classifier 已换成任务书提示 "a photo of a {class}."（与 B0 同口径）。
+并传入任务书提示分类器 `--classifier-npy _classifier_task_prompt.npy`（与 B0 同口径）。
+注意：train/test pkl 自带分类器是官方默认的无冠词 prompt，不传 npy 会得到错误基线。
 
 本脚本直接调用 LTC 官方函数（load_bg_ds / get_correct_wrong / get_counts / get_impt_heads /
-ablate），在 train 上复现 LTC 的选头流程，然后对 val/test 评估：
+ablate），在 train 上按 LTC 流程**动态选头**，然后对 val/test 评估：
     Baseline      不干预
-    LTC-mean      选中头 mean ablation（LTC 的核心操作）
-    Random-k      随机抽同数量头做 mean ablation（3 个种子）
+    LTC-mean      选中头做 PRS **表征贡献编辑**（pkl 线性重算；不是前向中间激活 MA）
+    Random-k      随机抽同数量头做同样的贡献编辑（3 个种子）
+
+口径边界：
+    - 头集合是 OpenAI 权重、本数据 train 上重新选的，**不是 LTC 论文固定头**；
+    - 本脚本不是论文数值复现，只用于 OpenAI 骨干上的方法预实验；
+    - 真正的 mean ablation 见 21/23 号脚本（前向替换头激活为数据集均值）。
 输出 code/results/csv/ltc_repro.csv。
 """
 import argparse

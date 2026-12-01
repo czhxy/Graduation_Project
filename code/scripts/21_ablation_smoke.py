@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""W10 前置：前向 mean ablation 体检（自检 + LTC 3 头对照）。
+"""W10 前置：前向 mean ablation 体检（自检 + OpenAI 动态 LTC 3 头对照）。
 
 在 PyCharm 里：右键本文件 → Run '21_ablation_smoke'。
 解释器选 F:\\anaconda\\envs\\clipbg\\python.exe。
@@ -12,7 +12,7 @@
     A. 包装器无干预 == 原模型（8 张图特征 maxdiff < 1e-5）；
     B. 干预只改目标头（非目标头 bitwise 不变）；
     C. 撤销干预后，预测与基线逐样本一致；
-    D. 用 LTC 复现选出的 3 头 [(11,3),(11,9),(9,6)] 做 mean ablation，
+    D. 用 OpenAI 动态选出的 LTC 3 头 [(11,3),(11,9),(9,6)] 做 mean ablation，
        看 val 是否接近 PRS 线性重算的 80.98%/25.56%（两者口径不同，允许差异，
        但差很多说明实现有问题）。
 
@@ -58,7 +58,7 @@ from src.eval.zeroshot import (                               # noqa: E402
 from src.intervene import HeadAblator                         # noqa: E402
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
-LTC_REF_HEADS = [(11, 3), (11, 9), (9, 6)]                    # LTC 复现（2026-11-30）
+LTC_REF_HEADS = [(11, 3), (11, 9), (9, 6)]                    # OpenAI 动态选头（2026-11-30；非论文固定头）
 
 lines = []
 
@@ -136,7 +136,7 @@ def main():
                     help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
     ap.add_argument("--tag", default="", help="缓存/输出后缀，如 laion")
     ap.add_argument("--heads", default="",
-                    help="干预头，格式 '11,3;11,9;9,6'；默认 LTC 3 头")
+                    help="干预头，格式 '11,3;11,9;9,6'；默认 OpenAI 动态 LTC 3 头")
     args = ap.parse_args()
 
     t_all = time.time()
@@ -236,7 +236,7 @@ def main():
     if args.split == "val" and abs(m_base["overall_acc"] - 0.7932) > 0.01:
         log(f"    ⚠ 与 B0 的 79.32% 相差 {m_base['overall_acc'] - 0.7932:+.2%}，检查口径")
 
-    # ---------- 6. 干预 LTC 3 头 ----------
+    # ---------- 6. 干预 OpenAI 动态 LTC 3 头 ----------
     ablator.set_ablation(heads, means, op="mean")
     ablator.debug_clean = True
     ablator.debug_nonhead_unchanged = []
@@ -245,7 +245,7 @@ def main():
     log(format_metrics(m_abl))
     log(f"    相对基线：overall {m_abl['overall_acc'] - m_base['overall_acc']:+.2%}，"
         f"WGA {m_abl['wga'] - m_base['wga']:+.2%}")
-    log(f"    与 LTC 复现（PRS 线性重算，val 80.98/25.56）对照："
+    log(f"    与 18 号脚本 PRS 线性重算（OpenAI 动态选头，val 80.98/25.56）对照："
         f"{m_abl['overall_acc']:.2%}/{m_abl['wga']:.2%} —— 口径不同，允许差异")
 
     # ---------- 7. 自检 B：非目标头不变 ----------
@@ -297,7 +297,7 @@ def main():
     log("\n[10] 结论")
     all_ok = diff_a < 1e-5 and ok_b and same
     log("    三项自检：" + ("全部通过 ✅" if all_ok else "有失败 ❌（先修实现再往下走）"))
-    log(f"    LTC 3 头前向 mean ablation：overall {m_base['overall_acc']:.2%} → "
+    log(f"    OpenAI 动态 LTC 3 头前向 mean ablation：overall {m_base['overall_acc']:.2%} → "
         f"{m_abl['overall_acc']:.2%}，WGA {m_base['wga']:.2%} → {m_abl['wga']:.2%}。")
     log("    下一步：W7–W10 用本模块做水面/陆地/并集/LTC/随机 6 组同 k 对比（测试集仍只评一次）。")
 

@@ -10,7 +10,7 @@
 
 ## 0. 一句话状态
 
-LAION 的 **PRS、基线、背景 B1/B2、换景 val/test、LTC+MA+KI** 已完成；**W7–W12 的项目侧流程（两条捷径选头、重合、并集、六组同 k、干预复评、随机对照）尚未在 LAION 上重跑**。下一步从“LAION 选头”开始。
+LAION 的 **PRS、基线、背景 B1/B2、换景 val/test、LTC+MA+KI** 已完成；**W7–W12 的项目侧流程（两条捷径选头、重合、并集、六组同 k、干预复评、随机对照）已于 2026-12-01 在 LAION 上全部重跑完成**，结果见 §7–§8；方案 B（全组统一 MA+KI）val/test 也已完成。下一步按主表口径写论文，不再重跑 test。
 
 ---
 
@@ -26,11 +26,13 @@ LAION 的 **PRS、基线、背景 B1/B2、换景 val/test、LTC+MA+KI** 已完�
 | LTC 复现（MA+KI） | `laion_ltc_repro.csv`：val 80.90/75.32，test 78.56/73.13（round2） | ✅ |
 | 官方 LTC 动态头 | `laion_heads_select-{train,val}.json`（bias/target） | ✅（仅 LTC 口径） |
 
-> 注意：以上 **换景/背景是未干预 baseline**；W12 需要的是“6 组干预后的换景/背景复评”，尚未做。
+> 注意：以上 **换景/背景是未干预 baseline**；“6 组干预后的换景/背景复评”已在 W12 完成，结果见 §7。
 
 ---
 
-## 2. 未完成（本次要重跑的 W7–W12）
+## 2. 当时的待办快照（W7–W12；已于 2026-12-01 全部完成，见 §7）
+
+> 下表状态是 2026-12-01 重跑前的规划快照，保留用于追溯依赖关系；**不要再按 ⬜ 判断当前进度**，当前结果以 §7 与 `进度.md` 为准。
 
 | 周 | 任务 | 对应脚本 | 当前状态 | 依赖/改动 |
 |---|---|---|---|---|
@@ -140,7 +142,7 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 ## 5. 风险与注意
 
 1. **内存**：8 GB 显存 + 主机内存紧张；LAION 前向用 batch 1、`CUDA_MODULE_LOADING=LAZY`；test pkl 1.8 GB，加载前关闭大程序。
-2. **test 次数**：OpenAI 主线 test 已 1 次；LAION LTC test 已 2 次（round1/round2）。**LAION 主线（两捷径并集）test 尚未评**，必须在 val 冻结后登记一次。
+2. **test 次数**：OpenAI 主线 test 已 1 次；LAION LTC test 已 2 次（round1/round2）。**LAION 主线（两捷径并集）test 已于 2026-12-01 完成**（MA-only round2 + 方案B round3，见 §7），不再重跑。
 3. **权重不可混表**：LAION 与 OpenAI 的所有指标分开报；LAION 下两条捷径基本对称，不能套 OpenAI 的“陆地远强于水面”。
 4. **third_party patch**：`compute_prs.py` / `main_bg.py` 的改动不进 git；换机需按 `docs/13` §1.1 重打。
 5. **AION 笔误**：本记录按 LAION 处理；若用户指其他模型，先停下确认，不要继续跑。
@@ -245,7 +247,7 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 | Random + KI（3 seeds） | 79.46±0.13 | 69.67±0.12 |
 
 - **结论（val）**：全组统一 KI 后，**LTC 75.32 > union 74.03 ≈ water-only 74.03 > random 69.67**；`union` 仍未胜 LTC，也未胜 water-only。负结果在方案B 下依然成立。
-- **test 未跑**：方案B test 需第三次登记；本表仅 val。
+- **test 已跑**：方案B test 于 2026-12-01 第 3 次登记完成，见下方 test round3；不再重跑。
 - 产物：`code/results/csv/shortcut_sets_val_laion_maki.csv`、`logs/20261201_maki_sets_val_k3_accept2.txt`。
 
 ### 方案B test round3 登记（2026-12-01，用户确认）

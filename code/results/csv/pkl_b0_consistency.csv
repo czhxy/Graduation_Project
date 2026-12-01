@@ -1,0 +1,5 @@
+split,classifier,n,same_length,same_y,same_place,mismatch_vs_b0,acc,wga,groups
+val,pkl内分类器(pkl 原样),1199,True,True,True,0,0.793161,0.210526,"{'waterbird_on_water': 0.5564, 'waterbird_on_land': 0.2105, 'landbird_on_land': 0.9829, 'landbird_on_water': 0.8369}"
+val,任务书prompt分类器(npy),1199,True,True,True,0,0.793161,0.210526,"{'waterbird_on_water': 0.5564, 'waterbird_on_land': 0.2105, 'landbird_on_land': 0.9829, 'landbird_on_water': 0.8369}"
+test,pkl内分类器(pkl 原样),5794,True,True,True,722,0.749051,0.403427,"{'waterbird_on_water': 0.7461, 'waterbird_on_land': 0.4034, 'landbird_on_land': 0.9574, 'landbird_on_water': 0.6399}"
+test,任务书prompt分类器(npy),5794,True,True,True,2,0.793925,0.235202,"{'waterbird_on_water': 0.5685, 'waterbird_on_land': 0.2352, 'landbird_on_land': 0.9858, 'landbird_on_water': 0.8253}"

@@ -1,0 +1,21 @@
+section,item,value
+labels,openai_pkl_vs_laion_pkl_labels_identical,True
+image,"cos(openai_pkl, OpenAI模型)",1.0000±0.0000
+image,"cos(openai_pkl, LAION模型)",-0.0211±0.0271
+image,"cos(laion_pkl, LAION模型)",1.0000±0.0000
+image,"cos(laion_pkl, OpenAI模型)",-0.0211±0.0271
+image,"cos(OpenAI模型, LAION模型) 图像间",-0.0211±0.0271
+text,openai_pkl分类器 vs OpenAI(有冠词prompt),"landbird=0.9706, waterbird=0.9565"
+text,openai_pkl分类器 vs OpenAI(无冠词prompt),"landbird=1.0000, waterbird=1.0000"
+text,openai_pkl分类器 vs LAION(有冠词prompt),"landbird=-0.0082, waterbird=0.0436"
+text,laion_pkl分类器 vs LAION(有冠词prompt),"landbird=1.0000, waterbird=1.0000"
+text,laion_pkl分类器 vs LAION(无冠词prompt),"landbird=0.9169, waterbird=0.8783"
+text,laion_pkl分类器 vs OpenAI(有冠词prompt),"landbird=-0.0004, waterbird=0.0443"
+text,openai_pkl分类器 vs 任务书prompt(OpenAI),"landbird=0.9682, waterbird=0.9535"
+text,laion_pkl分类器 vs 任务书prompt(LAION),"landbird=0.9834, waterbird=0.9844"
+baseline,openai_pkl + OpenAI分类器(官方prompt),"acc=89.55% WGA=37.50% groups={'landbird_on_land': 0.9551, 'landbird_on_water': 0.6522, 'waterbird_on_land': 0.375, 'waterbird_on_water': 0.7682}"
+baseline,openai_pkl + LAION分类器(官方prompt),"acc=76.93% WGA=0.00% groups={'landbird_on_land': 0.9974, 'landbird_on_water': 1.0, 'waterbird_on_land': 0.0, 'waterbird_on_water': 0.0151}"
+baseline,laion_pkl + LAION分类器(官方prompt),"acc=90.99% WGA=53.57% groups={'landbird_on_land': 0.9371, 'landbird_on_water': 0.6467, 'waterbird_on_land': 0.5357, 'waterbird_on_water': 0.8855}"
+baseline,laion_pkl + OpenAI分类器(官方prompt),"acc=36.73% WGA=15.76% groups={'landbird_on_land': 0.2267, 'landbird_on_water': 0.1576, 'waterbird_on_land': 0.6964, 'waterbird_on_water': 0.8515}"
+baseline,openai_pkl + 任务书prompt分类器,"acc=87.88% WGA=21.43% groups={'landbird_on_land': 0.9863, 'landbird_on_water': 0.837, 'waterbird_on_land': 0.2143, 'waterbird_on_water': 0.5658}"
+baseline,laion_pkl + 任务书prompt分类器,"acc=27.38% WGA=6.52% groups={'landbird_on_land': 0.0886, 'landbird_on_water': 0.0652, 'waterbird_on_land': 0.8571, 'waterbird_on_water': 0.8921}"

@@ -52,8 +52,18 @@ from src.intervene import HeadAblator                      # noqa: E402
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
 CSV_DIR = ROOT / "code" / "results" / "csv"
-LTC_HEADS = [(11, 3), (11, 9), (9, 6)]
+LTC_HEADS_BY_WEIGHT = {
+    "laion": [(10, 10), (11, 3), (11, 6)],   # 论文主线：官方 pred_biased_cls_heads
+    "openai": [(11, 3), (11, 9), (9, 6)],   # 参照：OpenAI 动态选头
+}
 ALL_HEADS = [(l, h) for l in range(12) for h in range(12)]
+
+
+def resolve_ltc_heads(pretrained, override):
+    if override:
+        return [tuple(int(x) for x in s.split(","))
+                for s in override.split(";") if s.strip()]
+    return LTC_HEADS_BY_WEIGHT["laion" if "laion" in (pretrained or "").lower() else "openai"]
 
 lines = []
 
@@ -161,6 +171,8 @@ def main():
                     help="openai 或 open_clip 预训练标签，如 laion2b_s34b_b88k")
     ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
     ap.add_argument("--head-means", default=None, help="LAION 头均值缓存路径")
+    ap.add_argument("--ltc-heads", default="",
+                    help="LTC 头，格式 '10,10;11,3;11,6'；默认按 --pretrained 自动选")
     args = ap.parse_args()
     if args.split == "test" and not args.allow_test:
         raise SystemExit("测试集背景识别只评一次（W12）；确认后加 --allow-test")
@@ -168,6 +180,7 @@ def main():
     t_all = time.time()
     cfg = read_config(args.config)
     suffix = f"_{args.tag}" if args.tag else ""
+    ltc_heads = resolve_ltc_heads(args.pretrained, args.ltc_heads)
     run_id = (f"{datetime.now():%Y%m%d}_bg_probe_intervene_{args.split}"
               f"_k{args.k}_seed{cfg['seed']}{suffix}")
 
@@ -226,7 +239,7 @@ def main():
             if i < len(lst) and lst[i] not in union:
                 union.append(lst[i])
     union = union[:args.k]
-    ltc = LTC_HEADS[:args.k]
+    ltc = ltc_heads[:args.k]
     groups = {"baseline": [], "water": water, "land": land,
               "union": union, "ltc": ltc}
     pool = [h for h in ALL_HEADS if h not in set(water + land)]

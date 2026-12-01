@@ -8,20 +8,26 @@
     2. 算 σ(V_NW − V_NC)，按 γ 与 top-k 选 P_S^water            ← 22 已完成
     3. 画 12×12 层×头热力图 + Top-k 条形图                      ← 本脚本出 heatmap_water
     4. 换一半样本重算，比较两次排序 Spearman                     ← 25 已做（5 折 × 80%，更严格）
-    5. 与 LTC 论文报告的 Waterbirds 头（L10H10 等）对照          ← 本脚本出对照表
+    5. 与**同一权重下**的 LTC-MA 头集合对照                      ← 本脚本出对照表
+
+【两种权重，主次不同】
+    - **LAION（论文主线）**：`--tag laion`。LTC-MA 头 = 官方
+      `pred_biased_cls_heads['ViT-B-16'] = [(10,10),(11,3),(11,6)]`。
+    - **OpenAI（参照/骨干敏感性）**：默认 `--tag ""`。LTC-MA 头 = 本数据 OpenAI train
+      上按 LTC 流程动态选出的 `[(11,3),(11,9),(9,6)]`。
+    ★ 头编号不能跨模型复用：同编号在两个模型里不代表同一功能。跨权重头只写
+      reference CSV（标注“仅参考”），不画进热力图、不比较排名。
 
 【输入】
-    head_scores_water.csv     22 的负组对比评分（score_cont/score_ltc/rank）
-    head_scores_bg_water.csv  24 的 TextSpan 背景方向评分（score/rank）
-    stability_spearman.csv    25 的稳定性结果
+    head_scores_water.csv / head_scores_water_laion.csv        22 的负组对比评分
+    head_scores_bg_water.csv / ..._laion.csv                   24 的 TextSpan 背景方向评分
+    stability_spearman.csv / ..._laion.csv                     25 的稳定性结果
 【输出】
-    code/results/csv/heads_water.csv            手册命名：P_S^water 名单（含两套分数与排名）
-    code/results/csv/heads_water_ltc_compare.csv 与 LTC 报告头的对照
-    code/results/figures/w8/heatmap_water.png    12×12 层×头热力图
-    code/results/figures/w8/topk_water.png       Top-5 条形图
-
-【LTC 论文报告的 ViT-B/16 Waterbirds 头】（来源：LTC 2026 中英对照 v1，
-    Z_SY/Z_Y/Z_S 最强状态 L10H10 / L11H5 / L11H6；代码 s_heads (10,10),(11,3)）
+    code/results/csv/heads_water{suffix}.csv                   当前权重 P_S^water 名单
+    code/results/csv/heads_water_ltc_compare{suffix}.csv       当前权重 LTC-MA 3 头对照
+    code/results/csv/heads_water_ltc_*_reference{suffix}.csv   另一权重的头（仅参考）
+    code/results/figures/w8/heatmap_water{suffix}.png          12×12 层×头热力图
+    code/results/figures/w8/topk_water{suffix}.png             Top-5 条形图
 """
 import argparse
 import csv
@@ -43,13 +49,34 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-# LTC 论文/代码报告的 ViT-B/16 Waterbirds 头：(层,头) -> (类型, 说明)
-LTC_REPORTED = {
-    (10, 10): ("Z_SY", "虚假关联最强（论文 Fig.12；代码 s_heads 首位）"),
-    (11, 5): ("Z_Y", "类别 Y 最强"),
-    (11, 6): ("Z_S", "背景 S 最强"),
-    (11, 3): ("Z_SY", "代码 s_heads 第二"),
+# 每个权重的 LTC-MA 头集合：只在同一权重内比较，禁止跨权重套用。
+LTC_HEADS_BY_WEIGHT = {
+    # 论文/官方代码默认权重（主线）：官方 pred_biased_cls_heads 的 3 头
+    "laion": [(10, 10), (11, 3), (11, 6)],
+    # 参照/骨干敏感性：本数据 OpenAI train 上按 LTC 流程动态选出
+    "openai": [(11, 3), (11, 9), (9, 6)],
 }
+LTC_SOURCE = {
+    "laion": "laion_official_pred_biased_cls_heads",
+    "openai": "openai_dynamic_train",
+}
+WEIGHT_LABEL = {"laion": "LAION（主线）", "openai": "OpenAI（参照）"}
+
+# LAION 论文/官方代码报告的 ViT-B/16 Waterbirds 头：(层,头) -> (类型, 说明)
+# 仅用于生成跨权重 reference CSV；不画进热力图、不比较排名。
+LTC_PAPER_REFERENCE = {
+    (10, 10): ("Z_SY", "LAION 论文 Fig.12 虚假关联最强；官方 s_heads 首位"),
+    (11, 5): ("Z_Y", "LAION 类别 Y 最强"),
+    (11, 6): ("Z_S", "LAION 背景 S 最强"),
+    (11, 3): ("Z_SY", "LAION 官方 s_heads 第二"),
+}
+
+
+def resolve_weight(tag, weight):
+    """--weight auto 时按 tag 推断：含 laion → laion，否则 openai。"""
+    if weight != "auto":
+        return weight
+    return "laion" if "laion" in (tag or "").lower() else "openai"
 
 
 def read_csv(name):
@@ -57,7 +84,7 @@ def read_csv(name):
         return list(csv.DictReader(f))
 
 
-def plot_heatmap(neg, out_png):
+def plot_heatmap(neg, out_png, ltc_heads, weight_label):
     mat = np.zeros((12, 12))
     for r in neg:
         mat[int(r["layer"]), int(r["head"])] = float(r["score_cont"])
@@ -76,12 +103,12 @@ def plot_heatmap(neg, out_png):
         ax.text(h, l, "★", ha="center", va="center", fontsize=7, color="black")
         ax.add_patch(plt.Rectangle((h - 0.5, l - 0.5), 1, 1, fill=False,
                                    edgecolor="black", linewidth=1.2))
-    # 标出 LTC 报告头
-    for (l, h), (typ, _) in LTC_REPORTED.items():
-        ax.text(h, l, typ, ha="center", va="center", fontsize=5.5,
-                color="#333333", alpha=0.9)
+    # 同一权重下的 LTC-MA 3 头：○（只画主对照，不画跨权重头）
+    for (l, h) in ltc_heads:
+        ax.text(h, l, "○", ha="center", va="center", fontsize=7, color="#1f4e9c")
     fig.text(0.01, 0.01,
-             "负组 landbird_on_water；★=top-5；灰色小字=LTC 论文报告头（Z_SY/Z_Y/Z_S）。色标 98 分位。",
+             f"负组 landbird_on_water；★=水面 top-5；○={weight_label} LTC-MA 3 头。"
+             "跨权重头只写 CSV，不画、不比较排名。色标 98 分位。",
              fontsize=7, color="0.35", va="bottom")
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -112,11 +139,16 @@ def plot_topk(neg, out_png):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="", help="输入/输出后缀，如 laion")
+    ap.add_argument("--weight", default="auto", choices=["auto", "openai", "laion"],
+                    help="LTC 头集合口径；auto 按 tag 推断（含 laion → laion）")
     args = ap.parse_args()
     suffix = f"_{args.tag}" if args.tag else ""
+    weight = resolve_weight(args.tag, args.weight)
+    ltc_heads = LTC_HEADS_BY_WEIGHT[weight]
     neg = read_csv(f"head_scores_water{suffix}.csv")
     bg = read_csv(f"head_scores_bg_water{suffix}.csv")
     bg_map = {(int(r["layer"]), int(r["head"])): r for r in bg}
+    print(f"权重口径：{WEIGHT_LABEL[weight]}；LTC-MA 头={ltc_heads}")
 
     # ---- 1. 手册格式的 P_S^water 名单 ----
     rows = []
@@ -143,18 +175,20 @@ def main():
     print("heads_water.csv 已写：", len(rows), "行；top-5 =",
           [(r["layer"], r["head"]) for r in rows[:5]])
 
-    # ---- 2. 与 LTC 报告头对照 ----
+    # ---- 2a. 与同一权重的 LTC-MA 3 头对照（唯一可比较的对照） ----
     neg_map = {(int(r["layer"]), int(r["head"])): r for r in neg}
     cmp_rows = []
-    for (l, h), (typ, desc) in LTC_REPORTED.items():
+    for ltc_rank, (l, h) in enumerate(ltc_heads, 1):
         r = neg_map[(l, h)]
         b = bg_map[(l, h)]
         cmp_rows.append({
-            "layer": l, "head": h, "ltc_type": typ, "ltc_desc": desc,
+            "layer": l, "head": h, "ltc_rank": ltc_rank,
+            "ltc_source": LTC_SOURCE[weight],
             "proj_rank_cont": r["rank_cont"], "proj_score_cont": r["score_cont"],
             "proj_rank_ltc": r["rank_ltc"], "proj_rank_bg_dir": b["rank"],
             "in_proj_top5": int(int(r["rank_cont"]) <= 5),
             "in_bg_top5": int(int(b["rank"]) <= 5),
+            "note": f"{WEIGHT_LABEL[weight]} LTC-MA 头；同一权重内可比较",
         })
     with open(CSV_DIR / f"heads_water_ltc_compare{suffix}.csv", "w",
               newline="", encoding="utf-8") as f:
@@ -162,11 +196,39 @@ def main():
         w.writeheader()
         w.writerows(cmp_rows)
 
-    print("\n与 LTC 报告头对照：")
+    print(f"\n与 {WEIGHT_LABEL[weight]} 的 LTC-MA 3 头对照（同权重内，可比较）：")
     for r in cmp_rows:
-        print(f"  L{r['layer']}H{r['head']}（{r['ltc_type']}，{r['ltc_desc']}）: "
-              f"本项目 neg rank={r['proj_rank_cont']}，bg rank={r['proj_rank_bg_dir']}"
-              + ("  ← 重合" if r["in_proj_top5"] or r["in_bg_top5"] else ""))
+        print(f"  L{r['layer']}H{r['head']}（LTC 选中顺序 {r['ltc_rank']}/3）: "
+              f"水面单负组 rank={r['proj_rank_cont']}（score={r['proj_score_cont']}），"
+              f"bg rank={r['proj_rank_bg_dir']}")
+
+    # ---- 2b. 跨权重头：只写 reference CSV，不比较排名 ----
+    if weight == "openai":
+        ref_name = f"heads_water_ltc_paper_reference{suffix}.csv"
+        ref_heads = list(LTC_PAPER_REFERENCE.items())
+        ref_label = "LAION 论文/官方代码头编号"
+        ref_note = "跨权重参考；仅索引；不得与 OpenAI 排名比较"
+    else:
+        ref_name = f"heads_water_ltc_openai_reference{suffix}.csv"
+        ref_heads = [(h, ("OPENAI_DYNAMIC", "OpenAI train 动态选头")) for h in LTC_HEADS_BY_WEIGHT["openai"]]
+        ref_label = "OpenAI 动态 LTC 头编号"
+        ref_note = "跨权重参考；仅索引；不得与 LAION 排名比较"
+
+    ref_rows = []
+    for (l, h), (typ, desc) in ref_heads:
+        r = neg_map[(l, h)]
+        b = bg_map[(l, h)]
+        ref_rows.append({
+            "layer": l, "head": h, "ref_type": typ, "ref_desc": desc,
+            "proj_rank_cont": r["rank_cont"], "proj_score_cont": r["score_cont"],
+            "proj_rank_ltc": r["rank_ltc"], "proj_rank_bg_dir": b["rank"],
+            "note": ref_note,
+        })
+    with open(CSV_DIR / ref_name, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(ref_rows[0].keys()))
+        w.writeheader()
+        w.writerows(ref_rows)
+    print(f"\n{ref_label}（仅参考；不比较排名）：{ref_name}")
 
     # ---- 3. 稳定性（读 25 的结果）----
     stab = [r for r in read_csv(f"stability_spearman{suffix}.csv")
@@ -179,17 +241,19 @@ def main():
               f"top-5 重合 {statistics.mean(t5):.1f}/5")
 
     # ---- 4. 图 ----
-    plot_heatmap(neg, OUT_FIG / f"heatmap_water{suffix}.png")
+    plot_heatmap(neg, OUT_FIG / f"heatmap_water{suffix}.png", ltc_heads, WEIGHT_LABEL[weight])
     plot_topk(neg, OUT_FIG / f"topk_water{suffix}.png")
     print("\n图：", OUT_FIG / f"heatmap_water{suffix}.png", "|", OUT_FIG / f"topk_water{suffix}.png")
 
-    # ---- 5. 一句话解释 ----
-    print("\n一句话对照结论：")
-    print("  L11H3 与 LTC 代码 s_heads 重合、L11H6 与论文 Z_S 最强头重合；"
-          "论文的 Z_SY 最强头 L10H10 在本项目水面单负组中排名很低（neg 109 / bg 120），"
-          "因为 LTC 是在合并负组上定位，而本文按任务书拆成两条捷径分别定位；"
-          "L11H5 是 LTC 的类别头 Z_Y，却在本文负组对比里进 top-5——说明对比分数会混入类别头，"
-          "这也解释了 W12 中水面头抑制伤类别。")
+    # ---- 5. 同权重内的一句话结论 ----
+    ranks = {f"L{l}H{h}": int(neg_map[(l, h)]["rank_cont"]) for (l, h) in ltc_heads}
+    print(f"\n{WEIGHT_LABEL[weight]} 内的一句话结论：")
+    print("  该权重 LTC-MA 3 头在水面单负组的排名："
+          + "，".join(f"{k} rank={v}" for k, v in ranks.items()) + "。"
+          "LTC 用合并负组选头、本文按任务书拆两条捷径，头集合不同是预期行为。"
+          "跨权重头编号只写 reference CSV，不比较排名、不作结论。")
+    if weight == "openai":
+        print("  L11H5 进入水面 top-5，提示 LTC 式类别对比会混入类别头（W12 水面头抑制伤类别）。")
 
 
 if __name__ == "__main__":

@@ -74,7 +74,7 @@ STATUS = {
     "W08-1": ("已完成", date(2026, 11, 30), "负组按判对/判错分 NW/NC"),
     "W08-2": ("已完成", date(2026, 11, 30), "σ 对比评分 + γ/top-k，P_S^water 候选"),
     "W08-3": ("已完成", date(2026, 11, 30), "热力图 + Top-k 条形图 + Spearman 0.999"),
-    "W08-4": ("已完成", date(2026, 11, 30), "对照 LTC 论文 Z_SY/Z_Y/Z_S（L10H10/L11H5/L11H6）"),
+    "W08-4": ("已完成", date(2026, 11, 30), "改为对照 OpenAI 动态 LTC 3 头（L11H3/L11H9/L9H6）；LAION 论文头仅参考"),
     # ---- W09 陆地捷径头定位 + 重合（已完成；排序相关未算）----
     "W09-1": ("已完成", date(2026, 11, 30), "同流程得 P_S^land 候选"),
     "W09-2": ("已完成", date(2026, 11, 30), "交集/并集/Jaccard + Spearman(−0.812) + 三类归属"),
@@ -556,10 +556,10 @@ EXPERIMENTS = [
     ["S50-test", date(2026, 11, 29), "换景分数(test)", "同上",
      "—", "—", "", "", "+0.0148 (翻10.0%)", "+0.0116 (翻80.0%)", "", "", "", 42,
      "csv/swap_score.csv", "—", "原图判对样本中 10.3% vs 66.7% 翻转"],
-    ["LTC-val", date(2026, 11, 30), "LTC mean ablation(val)", "OpenAI ViT-B/16；train 选头",
+    ["LTC-val", date(2026, 11, 30), "LTC-MA 贡献编辑(val)", "OpenAI ViT-B/16；train 动态选头",
      "3", "L11H3, L11H9, L9H6", "80.98%", "25.56%", "", "", "", "", "", 42,
      "csv/ltc_repro.csv", "figures/ltc/", "随机同 k：79.29/21.30"],
-    ["LTC-test", date(2026, 11, 30), "LTC mean ablation(test)", "固定 val 选出的 3 头",
+    ["LTC-test", date(2026, 11, 30), "LTC-MA 贡献编辑(test)", "OpenAI train 动态选出的 3 头",
      "3", "L11H3, L11H9, L9H6", "81.50%", "28.82%", "", "", "", "", "", 42,
      "csv/ltc_repro.csv", "—", "随机同 k：79.41/22.90"],
     ["B4", date(2026, 11, 30), "TextSpan 式头评分 demo", "200 张 val 均衡；PRS 分解",
@@ -599,7 +599,7 @@ head_row(ws8, 3, ["周次", "本周完成", "遇到的问题", "是否已求助"
 WEEKLY_NOTES = {
     1: ("环境/数据/冒烟（S07 PASS、Waterbirds 11,788、CLIP 权重）；S23–S26 注意力→CLIP 笔记；"
         "S34 GroupDRO+WGA；B0 val/test 基线；B2 误差分析；B1 Dataset；B3 背景识别 B1/B2；"
-        "B5/S48–S50 换景（LaMa，val+test）；LTC 全量复现；B4 头评分 demo；技术路线图",
+        "B5/S48–S50 换景（LaMa，val+test）；LTC-MA 动态选头复现（OpenAI，PRS 贡献编辑）；B4 头评分 demo；技术路线图",
         "LTC PRS 初版 OOM（已改预分配数组）；TELEA inpaint 灰块（S48 换 LaMa）；B3 数据未定",
         "否",
         "12-01 导师 4+2 问题并回写 §4/§6；TextSpan 精读；开题报告 v0；翻译（待确认）；周检归档"),

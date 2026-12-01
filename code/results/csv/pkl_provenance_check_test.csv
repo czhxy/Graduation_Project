@@ -1,0 +1,21 @@
+section,item,value
+labels,openai_pkl_vs_laion_pkl_labels_identical,True
+image,"cos(openai_pkl, OpenAI模型)",1.0000±0.0000
+image,"cos(openai_pkl, LAION模型)",-0.0284±0.0254
+image,"cos(laion_pkl, LAION模型)",1.0000±0.0000
+image,"cos(laion_pkl, OpenAI模型)",-0.0284±0.0254
+image,"cos(OpenAI模型, LAION模型) 图像间",-0.0284±0.0254
+text,openai_pkl分类器 vs OpenAI(有冠词prompt),"landbird=0.9706, waterbird=0.9565"
+text,openai_pkl分类器 vs OpenAI(无冠词prompt),"landbird=1.0000, waterbird=1.0000"
+text,openai_pkl分类器 vs LAION(有冠词prompt),"landbird=-0.0082, waterbird=0.0436"
+text,laion_pkl分类器 vs LAION(有冠词prompt),"landbird=1.0000, waterbird=1.0000"
+text,laion_pkl分类器 vs LAION(无冠词prompt),"landbird=0.9169, waterbird=0.8783"
+text,laion_pkl分类器 vs OpenAI(有冠词prompt),"landbird=-0.0004, waterbird=0.0443"
+text,openai_pkl分类器 vs 任务书prompt(OpenAI),"landbird=0.9682, waterbird=0.9535"
+text,laion_pkl分类器 vs 任务书prompt(LAION),"landbird=0.9834, waterbird=0.9844"
+baseline,openai_pkl + OpenAI分类器(官方prompt),"acc=74.91% WGA=40.34% groups={'landbird_on_land': 0.9574, 'landbird_on_water': 0.6399, 'waterbird_on_land': 0.4034, 'waterbird_on_water': 0.7461}"
+baseline,openai_pkl + LAION分类器(官方prompt),"acc=77.60% WGA=0.78% groups={'landbird_on_land': 0.9969, 'landbird_on_water': 0.9902, 'waterbird_on_land': 0.0078, 'waterbird_on_water': 0.0156}"
+baseline,laion_pkl + LAION分类器(官方prompt),"acc=75.46% WGA=58.85% groups={'landbird_on_land': 0.929, 'landbird_on_water': 0.5885, 'waterbird_on_land': 0.5888, 'waterbird_on_water': 0.891}"
+baseline,laion_pkl + OpenAI分类器(官方prompt),"acc=33.66% WGA=16.32% groups={'landbird_on_land': 0.2395, 'landbird_on_water': 0.1632, 'waterbird_on_land': 0.7586, 'waterbird_on_water': 0.8645}"
+baseline,openai_pkl + 任务书prompt分类器,"acc=79.39% WGA=23.52% groups={'landbird_on_land': 0.9858, 'landbird_on_water': 0.8253, 'waterbird_on_land': 0.2352, 'waterbird_on_water': 0.5685}"
+baseline,laion_pkl + 任务书prompt分类器,"acc=26.16% WGA=7.76% groups={'landbird_on_land': 0.102, 'landbird_on_water': 0.0776, 'waterbird_on_land': 0.852, 'waterbird_on_water': 0.8785}"

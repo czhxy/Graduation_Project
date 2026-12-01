@@ -178,17 +178,26 @@ if isinstance(l, (VisionTransformer, VisionTransformerEdit)):
 - **`main_bg.py`**：冒烟已跑通；完整 train/val + test 流程未跑（需要完整 pkl）。
 - 完整 `compute_prs.py`（train 4,795 + test 5,794）在 8GB 上按 batch 1 预计约 50 分钟、pkl 约 4GB；需要时再跑。
 
-### 7.4 2026-11-29 全量复现状态（下次续跑必读）
+### 7.4 2026-11-29 OpenAI PRS 全量生成 + 动态选头评估（**参照；非论文主线**）
+
+> **口径修正（2026-12-01）**：**论文主线 = LAION `laion2b_s34b_b88k`**（官方默认；
+> 见 `docs/13`、`docs/14`、W04）。本节是 **OpenAI 权重**上的 PRS 全量生成与
+> **LTC-MA 方法动态选头**评估，只作**参照/骨干敏感性**，不进论文主表；头集合在 OpenAI
+> train pkl 上重新选出，**不是 LTC 论文的固定头**，因此不是论文数值复现。且 18 号脚本
+> 在 pkl 上做的是 **PRS 表征贡献编辑**（线性重算），不等价于前向中间激活 mean ablation；
+> MA 结论以 21/23 号脚本为准。
 
 **已完成**
 - `compute_prs.py` 已把 `model_pretrained_dict['ViT-B-16']` 改为 `'openai'`；
 - **val 全量** 1,199 张 PRS 完成：`output_dir/binary_waterbirds/ViT-B-16_val.pkl`（368 MB）；
-- pkl 内 `classifier` 已换成本项目任务书 prompt 的文本向量（`_classifier_task_prompt.npy`，512×2）；替换后 val 基线 79.32% / WGA 21.05%，与 B0 完全一致；
+- val pkl 内 `classifier` 已换成本项目任务书 prompt 的文本向量（`_classifier_task_prompt.npy`，512×2）；替换后 val 基线 79.32% / WGA 21.05%，与 B0 完全一致。
+  **注意**：train/test pkl 自带的分类器仍是官方默认的**无冠词 prompt** `A photo of {class}`；
+  评估时必须显式传 `--classifier-npy`，否则 test baseline 会变成 74.91/40.34。
 - 稳定性设置：`OMP_NUM_THREADS=1`、`PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:64`、`--batch_size 1 --num_workers 0`。
 
 **未完成 / 已知问题**
 - ~~train pkl 保存 OOM~~ → **2026-11-30 已修复**：`compute_prs.py` 改为预分配 `np.empty((N,)+shape)` 并逐 batch 填入，train 重跑成功，25:12（3.17 it/s），`ViT-B-16.pkl` 1.5 GB，形状 `(4795,12,12,512)` / `(4795,13,512)`，全部 finite。
 - **test** 5,794 张已完成（32:35，1.86 GB）。
-- 选头与评估用 `code/scripts/18_ltc_repro_eval.py --select-split train --splits val test --classifier-npy _classifier_task_prompt.npy`；结果：train 选 3 头 `[(11,3),(11,9),(9,6)]`；val baseline 79.32/21.05 → LTC 80.98/25.56；test baseline 79.39/23.52 → LTC 81.50/28.82；随机同 k 更低。结果在 `code/results/csv/ltc_repro.csv`。
+- 选头与评估用 `code/scripts/18_ltc_repro_eval.py --select-split train --splits val test --classifier-npy _classifier_task_prompt.npy`；结果：train 选 3 头 `[(11,3),(11,9),(9,6)]`；val baseline 79.32/21.05 → 贡献编辑 80.98/25.56；test baseline 79.39/23.52 → 贡献编辑 81.50/28.82；随机同 k 更低。结果在 `code/results/csv/ltc_repro.csv`。
 
-**状态**：LTC 全量复现完成（2026-11-30）。
+**状态**：OpenAI PRS 全量生成与 LTC-MA 动态选头评估完成（2026-11-30）；**不是 LTC 论文数值复现**。

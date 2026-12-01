@@ -71,7 +71,7 @@ CONFIG = ROOT / "code" / "configs" / "base.yaml"
 WATER_CONCEPTS = {"water", "water surface", "lake", "ocean"}
 LAND_CONCEPTS = {"land", "grass", "ground"}
 
-# 上一次 LTC 复现在 train 上选出的 3 个头（OpenAI ViT-B/16，2026-11-30），
+# OpenAI 权重、本数据 train 上按 LTC 流程动态选出的 3 个头（2026-11-30；非论文固定头），
 # 仅用于对照本 demo 的排名，不代表本课题的两条捷径头。
 LTC_REF_HEADS = [(11, 3), (11, 9), (9, 6)]
 
@@ -343,7 +343,7 @@ def main():
         log(f"    {rank:>4} {i:>4} {h:>4} {s_bg[i, h]:>9.4f} "
             f"{s_fg[i, h]:>9.4f} {s_diff[i, h]:>9.4f}")
 
-    log("\n[8] LTC 复现选出的 3 头在本 demo 中的排名（仅对照，不是本课题结论）")
+    log("\n[8] OpenAI 动态 LTC 3 头在本 demo 中的排名（仅本模型内对照，不是本课题结论）")
     rank_of = {tuple(divmod(k, n_heads)): r for r, k in enumerate(order.tolist(), 1)}
     for (i, h) in LTC_REF_HEADS:
         log(f"    L{i}H{h}: score_diff={s_diff[i, h]:.4f}，rank={rank_of[(i, h)]}/144")
