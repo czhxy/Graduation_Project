@@ -271,7 +271,7 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 - **LTC 的 WGA 最高（73.13）**，比 union（71.71）高 **+1.42pp**；union 的 overall 略高（78.70 vs 78.56，+0.14pp）。
 - union 比 water-only 略高（WGA +0.22pp、overall +0.05pp），不再是“union 不如 water-only”的强负结果，但 **union 仍未胜 LTC**。
 - random+KI 66.92±0.12，明显低于所有定向臂，说明 KI 本身不是全部收益来源。
-- 方案B 结论：**LTC > union ≈ water-only > random（WGA）**；论文主表可写 MA+KI 的 LTC 主线，union 作为第二/负结果对照。
+- 方案B 结论：**LTC > union ≈ water-only > random（WGA）**；但**论文主表仍写并集抑制（union + MA+KI）**，LTC 只作对照；union 未胜 LTC 作为负结果如实报告。
 
 ### W12：干预后换景/背景（val + test 换景）
 
@@ -326,4 +326,4 @@ union 的背景识别代价（−1.59/−0.79）明显小于 LTC（−10.42/−9
    术语：MA=mean ablation（不是评估/分析）；KI=knowledge injection（不是知识整合/蒸馏）。
 4. **test 已评 2 次**：round1（无 LTC）与 round2（加 LTC-3heads）；**不再重跑**。任何 k/LTC 定义调整都需要重新登记。
 5. **当前证据不支持“并集优于 LTC”**：test LTC 81.17/65.11 > union 78.15/63.86 > random 74.54/54.60；union 也未超过 water-only（64.95）。
-6. **最终结论口径（ADR-019）**：主表以 **MA+KI 的 LTC（方案B）** 为主线，所有对比臂统一加 KI；MA-only 仅作参考佐证。**方案B val/test 均已完成**：test LTC 78.56/73.13、union 78.70/71.71、water 78.65/71.49、random 78.00/66.92。结论：**LTC WGA 最高，union 第二且略高于 water-only；union 仍未胜 LTC**。
+6. **最终结论口径（ADR-019）**：**主表方法 = 并集抑制（union + MA+KI，方案B）**；LTC 只是对照基线，不能取代主表。所有对比臂统一加 KI；MA-only 仅作参考。**方案B val/test 均已完成**：test LTC 78.56/73.13、union 78.70/71.71、water 78.65/71.49、random 78.00/66.92。结论：**LTC WGA 最高，union 第二且略高于 water-only；union 仍未胜 LTC**，按负结果写。
