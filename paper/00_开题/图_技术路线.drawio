@@ -4,16 +4,16 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="S1" value="&lt;b&gt;① 冻结模型与数据&lt;/b&gt;&lt;br&gt;CLIP ViT-B/16（OpenAI 权重，全程冻结）&lt;br&gt;Waterbirds 11,788：train / val / test" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+        <mxCell id="S1" value="&lt;b&gt;① 冻结模型与数据&lt;/b&gt;&lt;br&gt;CLIP ViT-B/16（LAION laion2b_s34b_b88k，全程冻结）&lt;br&gt;Waterbirds 11,788：train / val / test" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
           <mxGeometry x="360" y="40" width="480" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="S2" value="&lt;b&gt;② 零样本基线（B0）&lt;/b&gt;&lt;br&gt;固定 prompt：a photo of a {class}.&lt;br&gt;val 79.32% / WGA 21.05%　　test 79.43% / 23.52%" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+        <mxCell id="S2" value="&lt;b&gt;② 零样本基线（B0）&lt;/b&gt;&lt;br&gt;固定 prompt：A photo of a {class}&lt;br&gt;val 76.81% / WGA 55.64%　　test 75.46% / 58.85%" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
           <mxGeometry x="360" y="200" width="480" height="110" as="geometry" />
         </mxCell>
         <mxCell id="S3" value="&lt;b&gt;③ 前景掩码 + 同前景换景&lt;/b&gt;&lt;br&gt;CUB 掩码 11,788；LaMa 去鸟 donor&lt;br&gt;landbird→水面　　waterbird→陆地" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EAF1FB;strokeColor=#2F5597;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
           <mxGeometry x="360" y="360" width="480" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="S4" value="&lt;b&gt;④ 两类捷径诊断（B2/B3）&lt;/b&gt;&lt;br&gt;水面捷径 vs 陆地捷径：错误率 16.3% vs 78.9%&lt;br&gt;换景分数 + 背景识别 B1 / B2 / B3" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#E8F3E9;strokeColor=#548235;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+        <mxCell id="S4" value="&lt;b&gt;④ 两类捷径诊断（B2/B3）&lt;/b&gt;&lt;br&gt;陆地捷径 44.36% vs 水面捷径 39.70%（val）&lt;br&gt;换景分数 + 背景识别 B1 / B2 / B3（B3 待补）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#E8F3E9;strokeColor=#548235;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
           <mxGeometry x="360" y="520" width="480" height="110" as="geometry" />
         </mxCell>
         <mxCell id="S5" value="&lt;b&gt;⑤ TextSpan 式头级评分&lt;/b&gt;&lt;br&gt;CLS = z0 + ΣAttn + ΣMLP → 144 头&lt;br&gt;投影到背景 / 前景文本方向" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#F2F2F2;strokeColor=#595959;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
@@ -25,10 +25,10 @@
         <mxCell id="SL" value="&lt;b&gt;⑦ 陆地捷径头定位&lt;/b&gt;&lt;br&gt;负组 waterbird_on_land&lt;br&gt;对比评分 σ → P_S&lt;sup&gt;land&lt;/sup&gt;（γ + top-k）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#EDE7F6;strokeColor=#7030A0;strokeWidth=1.5;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
           <mxGeometry x="710" y="840" width="440" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="S8" value="&lt;b&gt;⑧ 重合分析 + 并集联合抑制&lt;/b&gt;&lt;br&gt;交集 / 并集 / Jaccard；去重后截到同 k&lt;br&gt;主操作：mean ablation（中间激活消融）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FBE4E4;strokeColor=#C00000;strokeWidth=1.8;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+        <mxCell id="S8" value="&lt;b&gt;⑧ 重合分析 + 并集联合抑制（主方法）&lt;/b&gt;&lt;br&gt;交集 / 并集 / Jaccard；去重后截到 k=3&lt;br&gt;MA（mean ablation，官方 PRS 口径）+ KI（全组统一）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FBE4E4;strokeColor=#C00000;strokeWidth=1.8;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
           <mxGeometry x="320" y="1010" width="560" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="S9" value="&lt;b&gt;⑨ 同 k 对比评测&lt;/b&gt;&lt;br&gt;并集 vs LTC 原方案 vs 随机抑制（≥3 种子）&lt;br&gt;总体 / 四组 / WGA / 换景分数 / 背景识别" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FFF2CC;strokeColor=#BF8F00;strokeWidth=1.8;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
+        <mxCell id="S9" value="&lt;b&gt;⑨ 同 k 对比评测&lt;/b&gt;&lt;br&gt;union（主方法） vs 水面单独 / 陆地单独&lt;br&gt;LTC-3heads（对照，MA+KI） vs 随机抑制（≥3 种子）&lt;br&gt;总体 / 四组 / WGA / 换景分数 / 背景识别" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FFF2CC;strokeColor=#BF8F00;strokeWidth=1.8;fontSize=14;fontColor=#1F2937;" vertex="1" parent="1">
           <mxGeometry x="290" y="1180" width="620" height="120" as="geometry" />
         </mxCell>
         <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.6;strokeColor=#666666;endArrow=block;endFill=1;" edge="1" parent="1" source="S1" target="S2">
