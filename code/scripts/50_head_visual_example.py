@@ -143,8 +143,8 @@ def main():
     print("[5] CSV ->", OUT_CSV.relative_to(ROOT))
 
     # ---------- 图 ----------
-    fig = plt.figure(figsize=(14.5, 5.4))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.55, 1.15], wspace=0.28)
+    fig = plt.figure(figsize=(15.0, 5.4))
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.55, 1.15], wspace=0.40)
 
     ax0 = fig.add_subplot(gs[0, 0])
     ax0.imshow(pil)
@@ -158,8 +158,7 @@ def main():
     ax1.axhline(0.5, color="black", linewidth=0.8, linestyle="--")
     ax1.set_xlabel("64 个头维度（channel）", fontsize=9)
     ax1.set_ylabel("197 个 query token（0=CLS，1–196=patch）", fontsize=9)
-    ax1.set_title(f"L11H6 的头输出 o = A·V，形状 {o_head.shape[0]}×{o_head.shape[1]}",
-                  fontsize=10)
+    ax1.set_title("头输出 o = A·V（197×64）", fontsize=10)
     cbar = fig.colorbar(im, ax=ax1, fraction=0.046, pad=0.03)
     cbar.set_label("输出值", fontsize=8)
     ax1.text(0.02, 0.985, "CLS", transform=ax1.transAxes, fontsize=7,

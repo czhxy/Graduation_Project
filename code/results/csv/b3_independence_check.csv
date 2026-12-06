@@ -1,0 +1,28 @@
+﻿check,value,detail
+b3_dataset,Intel Image Classification seg_test,resolverkatla/Intel-Image-Classification
+b3_n_images,1020,manifest.csv 行数
+b3_class_counts,"sea:510, forest:170, glacier:170, mountain:170",sea=水；forest/glacier/mountain=陆
+b3_image_sizes,"150x150:1018, 150x141:1, 150x131:1",全部为场景缩略图
+b3_file_bytes_min_mean_max,2929/14116/27925,字节
+waterbirds_n_images,11788,Waterbirds 合成图（class 目录下 jpg）
+path_overlap,0,B3 与 Waterbirds 的绝对路径交集
+b3_under_intel_dir,True,全部位于 data/raw/independent_scenes/intel/
+waterbirds_under_wb_dir,True,全部位于 data/raw/waterbirds/
+source_overlap,0（不同数据集）,Intel 场景挑战 vs CUB-200/Waterbirds 鸟类合成图
+md5_exact_overlap,0,文件内容完全相同的图片数（0 = 无复制/无重复使用）
+dhash_min_hamming,19,"最近一对：('raw_hf/seg_test/seg_test/sea/23213.jpg', 'data\\raw\\waterbirds\\117.Clay_colored_Sparrow\\Clay_Colored_Sparrow_0072_110851.jpg')"
+dhash_b3_with_wb_le16,0,有任一 Waterbirds 图距离≤16/256 的 B3 图数
+dhash_b3_with_wb_le32,16,有任一 Waterbirds 图距离≤32/256 的 B3 图数
+bird_probe_mean_p,0.0419,P(bird) 均值（2 类 softmax）
+bird_probe_median_p,0.0003,
+bird_probe_frac_gt_0.5,0.0373,判为 bird 的图片比例
+bird_probe_sea_mean_p,0.0779,n=510
+bird_probe_forest_mean_p,0.0079,n=170
+bird_probe_glacier_mean_p,0.0096,n=170
+bird_probe_mountain_mean_p,0.0004,n=170
+suppression_baseline_bg_acc,0.8872549019607843,b3_independent_scenes_laion.csv
+suppression_water_delta,-0.03137254901960784,bg_acc=0.8558823529411764（L11H6|L10H10|L4H2）
+suppression_land_delta,-0.02941176470588236,bg_acc=0.8578431372549019（L0H10|L11H6|L0H2）
+suppression_union_delta,-0.0303921568627451,bg_acc=0.8568627450980392（L11H6|L0H10|L10H10）
+suppression_ltc_delta,-0.050980392156862675,bg_acc=0.8362745098039216（L10H10|L11H3|L11H6）
+suppression_random_delta_mean,-0.0020,3 seeds
