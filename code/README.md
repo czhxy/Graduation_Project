@@ -67,7 +67,9 @@ scripts/
 ├── 45_verify_pkl_provenance.py # F01：PRS pkl 权重来源核验（LAION/OpenAI 不混套）
 ├── 46_pkl_b0_consistency.py  # F01：pkl 复算基线与实测一致性
 ├── 47_eval_ma_ki_sets.py     # 方案B：全组统一 MA+KI 的 val/test 评估（主表最终口径）
-└── 48_b3_independent_scenes.py # B3 独立场景：Intel 场景集下载/评测（抑制前后）
+├── 48_b3_independent_scenes.py # B3 独立场景：Intel 场景集下载/评测（抑制前后）
+├── 49_head_metric_detail.py  # 选头指标逐头明细（读 CSV，出明细表与 2×2 图）
+└── 50_head_visual_example.py # 单头 197×64 实测示例（L11H6，前向一张图）
 ```
 
 > **LAION 结果命名**：LAION 专用文件统一带 `laion` 标识（`laion_*.csv`、`w04_laion_*.csv`、

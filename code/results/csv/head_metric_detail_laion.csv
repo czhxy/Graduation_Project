@@ -1,0 +1,25 @@
+﻿head,metric,direction,n,input_bg_proj,input_fg_proj,score,rank,extra
+L11H6,bg_direction,water,184,0.006551000,-0.001436000,0.007987000,1,u_water - u_fg；mean over negative group
+L11H6,neg_contrast,water,60+124,0.005322,-0.003269,0.008591000,3,score_ltc=+0.091935；w-c=0.100000-0.008065
+L11H6,bg_direction,land,56,-0.002896000,-0.004622000,0.001726000,2,u_land - u_fg；mean over negative group
+L11H6,neg_contrast,land,28+28,0.000717,0.002549,-0.001831000,135,score_ltc=+0.107143；w-c=0.142857-0.035714
+L10H10,bg_direction,water,184,0.012377000,0.006270000,0.006107000,2,u_water - u_fg；mean over negative group
+L10H10,neg_contrast,water,60+124,0.006429,-0.003107,0.009536000,2,score_ltc=+0.175806；w-c=0.200000-0.024194
+L10H10,bg_direction,land,56,0.006527000,0.008075000,-0.001548000,132,u_land - u_fg；mean over negative group
+L10H10,neg_contrast,land,28+28,0.003937,-0.001300,0.005237000,2,score_ltc=+0.214286；w-c=0.214286-0.000000
+L4H2,bg_direction,water,184,0.001802000,0.000117000,0.001685000,3,u_water - u_fg；mean over negative group
+L4H2,neg_contrast,water,60+124,0.000786,-0.000963,0.001749000,17,score_ltc=+0.000000；w-c=0.000000-0.000000
+L4H2,bg_direction,land,56,-0.000090000,0.000364000,-0.000454000,78,u_land - u_fg；mean over negative group
+L4H2,neg_contrast,land,28+28,-0.000861,0.000793,-0.001654000,132,score_ltc=+0.000000；w-c=0.000000-0.000000
+L0H10,bg_direction,water,184,-0.001330000,-0.002558000,0.001228000,6,u_water - u_fg；mean over negative group
+L0H10,neg_contrast,water,60+124,-0.000284,0.000405,-0.000689000,130,score_ltc=+0.000000；w-c=0.000000-0.000000
+L0H10,bg_direction,land,56,-0.001805000,-0.003583000,0.001778000,1,u_land - u_fg；mean over negative group
+L0H10,neg_contrast,land,28+28,0.000641,-0.000613,0.001254000,10,score_ltc=+0.000000；w-c=0.000000-0.000000
+L0H2,bg_direction,water,184,-0.000652000,-0.001475000,0.000823000,19,u_water - u_fg；mean over negative group
+L0H2,neg_contrast,water,60+124,-0.000626,0.000637,-0.001263000,139,score_ltc=+0.000000；w-c=0.000000-0.000000
+L0H2,bg_direction,land,56,0.000095000,-0.001512000,0.001607000,3,u_land - u_fg；mean over negative group
+L0H2,neg_contrast,land,28+28,0.000693,-0.000682,0.001375000,9,score_ltc=+0.000000；w-c=0.000000-0.000000
+L11H3,bg_direction,water,184,0.009005000,0.011248000,-0.002243000,137,u_water - u_fg；mean over negative group
+L11H3,neg_contrast,water,60+124,0.006402,-0.003179,0.009581000,1,score_ltc=+0.141935；w-c=0.150000-0.008065
+L11H3,bg_direction,land,56,0.001476000,0.009370000,-0.007894000,142,u_land - u_fg；mean over negative group
+L11H3,neg_contrast,land,28+28,0.000888,0.001139,-0.000251000,68,score_ltc=+0.107143；w-c=0.107143-0.000000
