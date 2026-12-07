@@ -170,6 +170,7 @@ def main():
     n = args.n_images
     model_o, tok_o, feat_o, y_img_o, g_img_o = image_embeddings(
         "openai", n, args.device, args.split)
+    # 三种 prompt 对照：官方原句 / 论文简写 / 历史 OpenAI 基线口径（当前 LAION 主实验用第一种）
     emb_o_off, prompts_off = text_embeddings(model_o, tok_o, "A photo of a {class}", args.device)
     emb_o_default, _ = text_embeddings(model_o, tok_o, "A photo of {class}", args.device)
     emb_o_task, prompts_task = text_embeddings(model_o, tok_o, "a photo of a {class}.", args.device)

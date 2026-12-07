@@ -190,7 +190,7 @@ if isinstance(l, (VisionTransformer, VisionTransformerEdit)):
 **已完成**
 - `compute_prs.py` 已把 `model_pretrained_dict['ViT-B-16']` 改为 `'openai'`；
 - **val 全量** 1,199 张 PRS 完成：`output_dir/binary_waterbirds/ViT-B-16_val.pkl`（368 MB）；
-- val pkl 内 `classifier` 已换成本项目任务书 prompt 的文本向量（`_classifier_task_prompt.npy`，512×2）；替换后 val 基线 79.32% / WGA 21.05%，与 B0 完全一致。
+- val pkl 内 `classifier` 已换成历史项目 prompt（`"a photo of a {class}."`；任务书未规定）的文本向量（`_classifier_task_prompt.npy`，512×2）；替换后 val 基线 79.32% / WGA 21.05%，与 B0 完全一致。
   **注意**：train/test pkl 自带的分类器仍是官方默认的**无冠词 prompt** `A photo of {class}`；
   评估时必须显式传 `--classifier-npy`，否则 test baseline 会变成 74.91/40.34。
 - 稳定性设置：`OMP_NUM_THREADS=1`、`PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:64`、`--batch_size 1 --num_workers 0`。

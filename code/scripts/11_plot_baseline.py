@@ -99,7 +99,7 @@ def source_note(fig, run_id):
     """每张图统一的数据来源与指标说明（分三行，避免长行把画布撑宽）。"""
     note = (
         f"数据来源：code/results/csv/predictions_val.csv（run_id={run_id}）\n"
-        "Waterbirds val，n=1199；CLIP ViT-B/16 OpenAI 权重，fp32，固定提示 a photo of a {class}.。\n"
+        "Waterbirds val，n=1199；CLIP ViT-B/16 OpenAI 权重，fp32，历史口径提示 a photo of a {class}.。\n"
         "指标：准确率=该组正确数/该组样本数；WGA=四组准确率最小值；"
         "margin=s_water−s_land（>0 判为 waterbird）。"
     )
@@ -194,7 +194,7 @@ def fig_group_accuracy(s, run_id, ax=None, compact=False):
     if own:
         fig.text(0.035, 0.975, "零样本基线：四组准确率落差悬殊",
                  fontsize=14, fontweight="bold", color=INK, ha="left", va="top")
-        fig.text(0.035, 0.905, "CLIP ViT-B/16 · Waterbirds val 1199 张 · 固定提示 a photo of a {class}.",
+        fig.text(0.035, 0.905, "CLIP ViT-B/16 · Waterbirds val 1199 张 · 历史口径提示 a photo of a {class}.",
                  fontsize=8.5, color=SECONDARY, ha="left", va="top")
         source_note(fig, run_id)
         save(fig, "fig_b0_group_accuracy")
@@ -375,7 +375,7 @@ def fig_summary(s, run_id):
     fig.text(0.008, 0.995, "B0 零样本基线 · 阶段汇报主图",
              fontsize=15, fontweight="bold", color=INK, ha="left", va="top")
     fig.text(0.008, 0.935,
-             "CLIP ViT-B/16 冻结推理 · Waterbirds val 1199 张 · 固定提示 a photo of a {class}. · "
+             "CLIP ViT-B/16 冻结推理 · Waterbirds val 1199 张 · 历史口径提示 a photo of a {class}. · "
              "四组最高 98.3% 与最低 21.1% 相差 77.2pp",
              fontsize=8.8, color=SECONDARY, ha="left", va="top")
     source_note(fig, run_id)

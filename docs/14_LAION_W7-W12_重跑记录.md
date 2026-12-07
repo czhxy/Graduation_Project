@@ -167,7 +167,7 @@ F:/anaconda/envs/clipbg/python.exe code/scripts/28_bg_probe_intervene.py --pretr
 | 水面（landbird_on_water） | **L11H3**（score 0.00958） | **L11H6**（0.00799） |
 | 陆地（waterbird_on_land） | **L11H2**（0.00644） | **L0H10**（0.00178） |
 
-稳定性（5 折 × 80% train）：water ρ=**0.187±0.002**、land ρ=**0.099±0.002**，top-5 重合均 1.0/5——**LAION 选头很不稳定**（OpenAI 版 ρ≈0.999）。
+稳定性（5 折 × 80% train，**背景方向分**）：water ρ=**0.187±0.002**、land ρ=**0.099±0.002**，top-5 重合均 1.0/5——**LAION 背景方向分重采样稳定性低**（OpenAI 版 ρ≈0.999）。注意：这是方向分数据；负组对比分的负组 bootstrap 5 次 top-3 均 3/3（2026-12-07 补测，见 `paper/00_开题/选头指标_bootstrap_2026-12-07.md`）。
 
 **W8/W9 的 LTC 对照（2026-12-01 修正）**：原 `heads_water_ltc_compare_laion.csv` / `head_overlap_summary_laion.csv` 误用了 **OpenAI 动态头** `[(11,3),(11,9),(9,6)]`；已改为 **LAION 官方 `pred_biased_cls_heads=[(10,10),(11,3),(11,6)]`** 并重跑：
 
@@ -311,7 +311,7 @@ union 的背景识别代价（−1.59/−0.79）明显小于 LTC（−10.42/−9
 
 ## 8. 结论与待决（重要）
 
-1. **LAION 选头很不稳定**（ρ 0.19/0.10，top-5 1/5），与 OpenAI 的 0.999 差距巨大；这说明 LAION 模型本身背景偏置弱、头分数噪声大。论文若用 LAION 主线，必须解释稳定性，或改用更稳健的选头（更多负组样本 / 合并负组 / 多次重采样取交集）。
+1. **LAION 背景方向分重采样稳定性低**（ρ 0.19/0.10，top-5 1/5），与 OpenAI 的 0.999 差距巨大。注意口径：这是**方向分**的 80% 分层重采样；**负组对比分**的负组 bootstrap 5 次 top-3 均 3/3（2026-12-07 补测），不能说“负组对比选头噪声大”。论文若用 LAION 主线，应解释两者重采样方式不同，并如实报告并集指标在 val/test 上差异不稳定。
 2. **union 未明显优于 water-only**：test water-only WGA 64.95 > union 63.86；val 两者 65.41 vs 65.45。任务书“并集应同时缓解两类误判”在 LAION 上证据不足。
 3. **同 k 的 LTC 对照已完成，但只覆盖 MA**：val LTC-3heads **83.74/66.17 > union 79.57/65.45**；test **81.17/65.11 > union 78.15/63.86**。论文里必须写明“LTC-3heads = LTC 的 **MA（mean ablation）** 方法 + 官方 `pred_biased_cls_heads` 扩展头集合 `[(10,10),(11,3),(11,6)]`；**不是完整 LTC（MA+KI）**”。
 4. **W8/W9 已修正（2026-12-01）**：原 `head_overlap_summary_laion.csv` 与 W8 日志误用 OpenAI 动态头；改为 LAION 官方 3 头后，水面 top-3 恰好是 LTC 3 头，拆分并集**包含全部 LTC 头**，另多出 `(11,2)/(11,4)`，没有少 LTC 头。旧“少 L9H6/L11H9”作废。主线解释变为：**union 覆盖了 LTC 的头集合，但多抑制两个额外头，效果反而更低**；这比“union 漏掉 LTC 头”更符合数据。

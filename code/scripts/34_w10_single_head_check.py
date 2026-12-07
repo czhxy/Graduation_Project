@@ -71,7 +71,7 @@ def read_config(path):
         "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
         "device": find(r"^\s*device:\s*(\S+)", "auto"),
         "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "a photo of a {class}."),
+        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
         "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
     }
     cfg["class_names"] = [s.strip() for s in cfg["class_names"].split(",") if s.strip()]

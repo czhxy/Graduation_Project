@@ -126,8 +126,8 @@ def main():
         tok = open_clip.get_tokenizer("ViT-B-16")
         xb = torch.randn(args.batch, 3, 224, 224, device=dev)
         with torch.no_grad():
-            txt = model.encode_text(tok(["a photo of a waterbird.",
-                                         "a photo of a landbird."]).to(dev))
+            txt = model.encode_text(tok(["A photo of a waterbird",
+                                         "A photo of a landbird"]).to(dev))
             txt = txt / txt.norm(dim=-1, keepdim=True)
             fe = model.encode_image(xb)
             fe = fe / fe.norm(dim=-1, keepdim=True)
@@ -217,7 +217,7 @@ model = model.to(DEV).eval()
 for p in model.parameters():          # 冻结：本课题不做任何训练
     p.requires_grad_(False)
 
-PROMPTS = ["a photo of a waterbird.", "a photo of a landbird."]
+PROMPTS = ["A photo of a waterbird", "A photo of a landbird"]
 IMAGE = r"..\data\raw\waterbirds\001.Black_footed_Albatross\<文件名>.jpg"
 
 with torch.no_grad():

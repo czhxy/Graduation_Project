@@ -20,7 +20,7 @@
     1. 从 configs/base.yaml 读路径、类别顺序、文本模板、batch_size、device；
     2. 读 metadata.csv，取指定 split（默认 val）的全部样本，按 (y, place) 映射到四组；
     3. 加载本地权重（绝不重新下载），eval() + 全部参数 requires_grad=False + torch.no_grad()；
-    4. 文本侧：固定 prompt "a photo of a {class}." → 两类文本向量并归一化；
+    4. 文本侧：历史 OpenAI baseline 用 prompt "a photo of a {class}."（当前 LAION 主实验用 "A photo of a {class}"）→ 两类文本向量并归一化；
     5. 图像侧：逐 batch 编码 → 归一化 → 与文本向量点积 = 余弦相似度；
     6. 指标：overall 准确率、四组准确率、WGA（四组最小值）、逐样本 margin；
     7. 与之前记录的 79.3% 对照（差太多说明 prompt/类别顺序/预处理被改动过）。
@@ -96,7 +96,7 @@ def read_config(path):
         "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
         "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
         "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "a photo of a {class}."),
+        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
         "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
         "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
         "device": find(r"^\s*device:\s*(\S+)", "auto"),

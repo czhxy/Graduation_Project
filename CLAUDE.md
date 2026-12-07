@@ -49,7 +49,7 @@
 | 类别顺序 | `[landbird, waterbird]`；四组顺序固定（见 `configs/base.yaml`） | 顺序一变，所有表格对不上 |
 | 两条捷径 | 水面捷径 = landbird_on_water；陆地捷径 = waterbird_on_land；两组头分别定位、可求并集 | 新版任务书核心设计，不能合并成一句“背景相关头” |
 | 对比口径 | 并集 vs LTC 原方案必须**同 k、同操作、只换选头集合**；测试集只评一次 | 不同 k 的对比无效 |
-| 文本提示 | 固定 `"a photo of a {class}."`，改动必须记录 | **项目约定**（便于复现与溯源）；任务书未规定 prompt；LTC 原文用 `"A photo of a [class]"` |
+| 文本提示 | 当前主实验固定 `"A photo of a {class}"`（大写 A、无句号，LTC 论文原句），改动必须记录 | **项目约定**（便于复现与溯源）；任务书未规定 prompt；早先 OpenAI 权重 baseline 用 `"a photo of a {class}."`（小写、带句号），历史结果见 `results/csv/baseline_*.csv`，不与主实验混用 |
 | 参数 | 全程冻结，`requires_grad=False`、`torch.no_grad()` | 任务书明确"冻结模型参数" |
 | 选参 | **验证集选 k，测试集只评测一次** | 用测试集调参 = 结果作废 |
 | 种子 | 从 `configs` 读；随机对照 **≥3 个种子**，报均值±标准差 | 任务书硬性要求 |

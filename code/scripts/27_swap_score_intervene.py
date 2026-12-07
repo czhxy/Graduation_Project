@@ -91,7 +91,7 @@ def read_config(path):
         "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
         "figures_dir": (base / find(r"^\s*figures_dir:\s*(\S+)")).resolve(),
         "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "a photo of a {class}."),
+        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
         "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
         "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
         "device": find(r"^\s*device:\s*(\S+)", "auto"),

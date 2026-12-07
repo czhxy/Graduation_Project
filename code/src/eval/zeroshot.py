@@ -34,7 +34,9 @@ except ImportError:                    # 兼容把 code/src 直接放进 sys.pat
     from data.waterbirds import GROUP_NAMES
 
 DEFAULT_CLASS_NAMES = ("landbird", "waterbird")     # ★ 顺序固定
-DEFAULT_PROMPT_TEMPLATE = "a photo of a {class}."   # ★ 任务书要求固定
+# ★ 当前主实验（LAION 复刻）用 LTC 论文原句：大写 A、无句号
+#   早先 OpenAI 权重 baseline 用 "a photo of a {class}."（小写、带句号），属历史口径
+DEFAULT_PROMPT_TEMPLATE = "A photo of a {class}"
 
 
 def collate_batch(batch):

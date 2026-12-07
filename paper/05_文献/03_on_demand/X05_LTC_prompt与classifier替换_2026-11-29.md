@@ -3,6 +3,8 @@
 > **日期**：2026-11-29
 > **关联**：`paper/05_文献/01_core/02_CLIP_2021_精读笔记.md`（CLIP 张量流）、`docs/12_LTC代码部署说明.md`（LTC 部署）
 > **用途**：记录把 LTC 官方 pkl 的文本分类器换成本项目固定 prompt 的原因、做法与影响，避免后续误读基线数字。
+>
+> **口径提示（2026-12-07）**：本文记录的是 **OpenAI 权重 pkl 的历史口径**，当时项目用 `"a photo of a {class}."`（小写、带句号）。当前 LAION 主实验（论文主线）已改为 LTC 论文原句 `"A photo of a {class}"`（大写 A、无句号）；本文的差异对比只用于解释历史，不要与 LAION 主表混用。
 
 ---
 
@@ -40,11 +42,13 @@ I_e @ T_e^T → [1, K] → softmax → argmax
 "A photo of landbird"   /   "A photo of waterbird"
 ```
 
-而任务书要求固定：
+而当时项目约定固定（历史 OpenAI 口径）：
 
 ```text
 "a photo of a {class}."  →  "a photo of a landbird." / "a photo of a waterbird."
 ```
+
+> 当前 LAION 主实验已改用 `"A photo of a {class}"`（大写 A、无句号）；本节的历史对比不要与主表混用。
 
 两者会得到不同的 `T_e`，因此分类边界不同。不统一 prompt，LTC 的基线与我方 B0 就不在同一尺度上，后续“同 k 对比”会混入 prompt 差异。
 
@@ -55,7 +59,7 @@ I_e @ T_e^T → [1, K] → softmax → argmax
 | 口径 | overall | 水鸟·水面 | 水鸟·陆地 | 陆鸟·陆地 | 陆鸟·水面 | WGA |
 |---|---:|---:|---:|---:|---:|---:|
 | LTC 默认 prompt | 75.15% | 72.18% | 41.35% | 96.15% | 64.59% | **41.35%** |
-| 任务书 prompt | 79.32% | 55.64% | 21.05% | 98.29% | 83.69% | **21.05%** |
+| 历史项目 prompt（小写带句号） | 79.32% | 55.64% | 21.05% | 98.29% | 83.69% | **21.05%** |
 
 差异：overall **4.2 个百分点**，WGA **20 个百分点**，四组准确率完全重排。若不替换：
 - LTC 基线 WGA 看起来是 41%，我方 B0 是 21%，会误以为“LTC 本身更公平”，其实只是 prompt 不同；
@@ -88,7 +92,7 @@ pkl 字段：
 
 ## 5. 本项目的做法
 
-1. 用 clipbg 环境的 OpenAI ViT-B/16 与任务书 prompt 生成两条文本向量，存为
+1. 用 clipbg 环境的 OpenAI ViT-B/16 与历史项目 prompt（`"a photo of a {class}."`；任务书未规定）生成两条文本向量，存为
    `third_party/CLIP_LTC/_classifier_task_prompt.npy`（`512×2`，行顺序 `[landbird, waterbird]`）；
 2. 用 `code/scripts/18_ltc_repro_eval.py --classifier-npy ...` 在内存中覆盖 pkl 的 `classifier`，**不重算** `attn/mlp`；
 3. 选头与评估全部在该分类器下进行，与 B0 同 prompt、同类别顺序、同预处理。
@@ -97,6 +101,6 @@ pkl 字段：
 
 ## 6. 注意与边界
 
-- **不是复现论文的绝对数字**：论文用 LAION 权重与官方 prompt，头编号也是那套设置下选的；本项目是“OpenAI ViT-B/16 + 任务书 prompt”下的重新定位，符合任务书“以预训练 CLIP ViT-B/16 为对象复现 LTC 定位与抑制”，但论文中必须写明是同口径适配，不能声称复现了论文的原始头编号。
-- 若目标是复现论文表格数字，应使用官方 prompt/LAION；若目标是本项目的方法对照基线，必须使用任务书 prompt。
+- **不是复现论文的绝对数字**：论文用 LAION 权重与官方 prompt，头编号也是那套设置下选的；本项目是“OpenAI ViT-B/16 + 历史项目 prompt”下的重新定位，符合任务书“以预训练 CLIP ViT-B/16 为对象复现 LTC 定位与抑制”，但论文中必须写明是同口径适配，不能声称复现了论文的原始头编号。
+- 若目标是复现论文表格数字，应使用官方 prompt/LAION；若目标是本项目的方法对照基线，应使用项目约定的 prompt（当前 LAION 主实验为 `"A photo of a {class}"`；本文历史 OpenAI 段为 `"a photo of a {class}."`）。
 - 2026-11-30 状态：train/val/test 的 PRS 均已完成（1.5 GB / 368 MB / 1.86 GB），保存已改为预分配数组；train 动态选 3 头后，val **PRS 贡献编辑** 80.98%/WGA 25.56%（baseline 79.32/21.05），test 81.50%/28.82%（baseline 79.39/23.52）。完整结果见 `code/results/csv/ltc_repro.csv`；**这是表征贡献编辑，不是前向 MA**。

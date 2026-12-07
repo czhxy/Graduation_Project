@@ -50,8 +50,8 @@ def main():
         tok = open_clip.get_tokenizer("ViT-B-16")
         xb = torch.randn(args.batch, 3, 224, 224, device=dev)
         with torch.no_grad():
-            txt = model.encode_text(tok(["a photo of a waterbird.",
-                                         "a photo of a landbird."]).to(dev))
+            txt = model.encode_text(tok(["A photo of a waterbird",
+                                         "A photo of a landbird"]).to(dev))
             txt = txt / txt.norm(dim=-1, keepdim=True)
             fe = model.encode_image(xb)
             fe = fe / fe.norm(dim=-1, keepdim=True)

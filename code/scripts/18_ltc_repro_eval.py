@@ -8,7 +8,7 @@
     third_party/CLIP_LTC/output_dir/binary_waterbirds/ViT-B-16.pkl      (train)
     .../ViT-B-16_val.pkl                                                (val)
     .../ViT-B-16_test.pkl                                               (test)
-并传入任务书提示分类器 `--classifier-npy _classifier_task_prompt.npy`（与 B0 同口径）。
+并传入历史项目 prompt（`"a photo of a {class}."`）的文本分类器 `--classifier-npy _classifier_task_prompt.npy`（与 B0 同口径）。
 注意：train/test pkl 自带分类器是官方默认的无冠词 prompt，不传 npy 会得到错误基线。
 
 本脚本直接调用 LTC 官方函数（load_bg_ds / get_correct_wrong / get_counts / get_impt_heads /
@@ -73,7 +73,7 @@ def main():
     ap.add_argument("--select-split", default="train", choices=["train", "val"],
                     help="选头用的 pkl；train pkl 缺失时可退回 val（仅诊断）")
     ap.add_argument("--classifier-npy", default="",
-                    help="任务书 prompt 的文本分类器（512×2）；传入则覆盖 pkl 内 classifier")
+                    help="历史项目 prompt（a photo of a {class}.）的文本分类器（512×2）；传入则覆盖 pkl 内 classifier")
     ap.add_argument("--random-seeds", type=int, nargs="+", default=[0, 1, 2])
     args = ap.parse_args()
 

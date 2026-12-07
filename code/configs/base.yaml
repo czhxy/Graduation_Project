@@ -31,8 +31,10 @@ data:
   dataset: waterbirds
   num_classes: 2
   class_names: [landbird, waterbird]     # ★ 类别顺序固定，全文一致
-  # ★★ 文本提示必须固定并写进实验记录（任务书明确要求）
-  prompt_template: "a photo of a {class}."
+  # ★★ 文本提示必须固定并写进实验记录（项目约定；任务书未规定 prompt）
+  #    当前主实验（LAION 复刻）用 LTC 论文原句：大写 A、无句号
+  #    早先 OpenAI 权重 baseline 用 "a photo of a {class}."（小写、带句号），历史结果见 results/csv/baseline_*.csv
+  prompt_template: "A photo of a {class}"
   batch_size: 32                         # 本机 4060：32~64；3090：128~256
   num_workers: 4
   splits: [train, val, test]

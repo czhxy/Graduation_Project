@@ -55,7 +55,7 @@ def read_config(path):
         "data_root": find(r"^\s*data_root:\s*(\S+)"),
         "weights_dir": find(r"^\s*weights_dir:\s*(\S+)"),
         "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "a photo of a {class}."),
+        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
         "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
         "device": find(r"^\s*device:\s*(\S+)", "auto"),
     }
@@ -103,7 +103,7 @@ def main():
     cfg = read_config(CONFIG)
     log(f"[0] 配置文件：{CONFIG.relative_to(ROOT)}")
     log(f"    类别顺序：{cfg['class_names']}（顺序固定，全文一致）")
-    log(f"    文本模板：{cfg['prompt_template']!r}（任务书要求固定）")
+    log(f"    文本模板：{cfg['prompt_template']!r}（项目约定；当前主实验为 A photo of a {{class}}）")
     log(f"    图像尺寸：{cfg['image_size']}  |  数据根：{cfg['data_root']}")
 
     import torch

@@ -66,7 +66,7 @@ def read_config(path):
         "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
         "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
         "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "a photo of a {class}."),
+        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
         "class_names": [s.strip() for s in
                         find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird").split(",")],
         "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
