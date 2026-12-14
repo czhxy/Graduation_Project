@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""单元测试：并集构造规则（23_eval_shortcut_sets.py::build_union）。
+"""单元测试：并集构造规则（src.intervene.select_heads.build_union）。
 
 在 PyCharm 里：右键本文件 → Run 'test_union_rules'。
 解释器选 F:\\anaconda\\envs\\clipbg\\python.exe（纯 CPU，无模型）。
@@ -11,16 +11,12 @@
     4. raw 按原始分数取「任一组最高」；
     5. rank_norm 用组内排名归一化，避免尺度偏差。
 """
-import importlib.util
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location(
-    "eval23", ROOT / "code" / "scripts" / "23_eval_shortcut_sets.py")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-build_union = mod.build_union
+sys.path.insert(0, str(ROOT / "code"))
+from src.intervene.select_heads import build_union
 
 fails = []
 

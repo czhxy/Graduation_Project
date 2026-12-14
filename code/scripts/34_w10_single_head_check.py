@@ -19,7 +19,6 @@
 """
 import argparse
 import csv
-import re
 import sys
 import time
 from datetime import datetime
@@ -27,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog, read_config
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -46,36 +46,7 @@ CSV_DIR = ROOT / "code" / "results" / "csv"
 QC_CSV = CSV_DIR / "swap_qc.csv"
 BG_CLASS = {"to_water": 1, "to_land": 0}
 
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(p, d=None):
-        m = re.search(p, text, re.MULTILINE)
-        return m.group(1).strip() if m else d
-
-    base = Path(path).resolve().parent
-    cfg = {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
-        "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
-    }
-    cfg["class_names"] = [s.strip() for s in cfg["class_names"].split(",") if s.strip()]
-    return cfg
+log = RunLog()
 
 
 def load_scores(path):
@@ -170,7 +141,6 @@ def main():
 
     ablator = HeadAblator(model.visual)
     ablator.patch()
-    base_rows = None
     base_margin = None
     for name, heads in groups:
         if heads:
@@ -182,7 +152,7 @@ def main():
         m = compute_metrics(rows)
         sw = swap_metrics(qc, model, text_embed, transform, device, args.batch_size)
         if name == "baseline":
-            base_rows, base_margin = rows, margin_of(rows)
+            base_margin = margin_of(rows)
             log(f"\n[{name}] {format_metrics(m)}")
         else:
             dm = float(np.abs(margin_of(rows) - base_margin).mean())
@@ -204,7 +174,7 @@ def main():
     out = cfg["logs_dir"] / f"single_head_check_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"\n总耗时 {time.time() - t_all:.1f}s | 日志 -> {out}")
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

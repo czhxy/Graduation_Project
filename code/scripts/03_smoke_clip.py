@@ -14,7 +14,6 @@
 产物：code/results/logs/smoke_clip.txt（控制台输出同时写进这个文件，方便溯源）。
 """
 import csv
-import re
 import sys
 import time
 import unicodedata
@@ -25,46 +24,19 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parents[2]          # 项目根目录（code/scripts/ 往上两级）
+sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog, read_config
+
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
 LOG_PATH = ROOT / "code" / "results" / "logs" / "smoke_clip.txt"
 
-lines = []
-
-
-def log(msg=""):
-    """同时打印到控制台并记入日志缓冲。"""
-    print(msg)
-    lines.append(str(msg))
+log = RunLog()
 
 
 def pad(s, width):
     """按「显示宽度」左对齐（中文占 2 列），否则表格会歪。"""
     w = sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in s)
     return s + " " * max(0, width - w)
-
-
-def read_config(path):
-    """从 base.yaml 里取本脚本需要的少量字段（不引入 pyyaml，够用即可）。"""
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    cfg = {
-        "data_root": find(r"^\s*data_root:\s*(\S+)"),
-        "weights_dir": find(r"^\s*weights_dir:\s*(\S+)"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
-        "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-    }
-    cfg["class_names"] = [s.strip() for s in cfg["class_names"].split(",") if s.strip()]
-    # yaml 里的相对路径是相对 configs/ 目录写的，这里换算成绝对路径
-    base = Path(path).resolve().parent
-    cfg["data_root"] = (base / cfg["data_root"]).resolve()
-    cfg["weights_dir"] = (base / cfg["weights_dir"]).resolve()
-    return cfg
 
 
 def pick_samples(data_root, class_names):
@@ -210,7 +182,7 @@ def main():
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     log("")
     log(f"[7] 总耗时 {time.time() - t_all:.1f}s | 日志已写入 {LOG_PATH.relative_to(ROOT)}")
-    LOG_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    LOG_PATH.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -32,6 +32,7 @@
 import argparse
 import csv
 import statistics
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -40,6 +41,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.ltc_heads import LTC_HEADS_BY_WEIGHT, WEIGHT_LABEL, resolve_weight
+from src.results import read_csv
+
 CSV_DIR = ROOT / "code" / "results" / "csv"
 OUT_FIG = ROOT / "code" / "results" / "figures" / "w8"
 
@@ -49,18 +54,10 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-# 每个权重的 LTC-MA 头集合：只在同一权重内比较，禁止跨权重套用。
-LTC_HEADS_BY_WEIGHT = {
-    # 论文/官方代码默认权重（主线）：官方 pred_biased_cls_heads 的 3 头
-    "laion": [(10, 10), (11, 3), (11, 6)],
-    # 参照/骨干敏感性：本数据 OpenAI train 上按 LTC 流程动态选出
-    "openai": [(11, 3), (11, 9), (9, 6)],
-}
 LTC_SOURCE = {
     "laion": "laion_official_pred_biased_cls_heads",
     "openai": "openai_dynamic_train",
 }
-WEIGHT_LABEL = {"laion": "LAION（主线）", "openai": "OpenAI（参照）"}
 
 # LAION 论文/官方代码报告的 ViT-B/16 Waterbirds 头：(层,头) -> (类型, 说明)
 # 仅用于生成跨权重 reference CSV；不画进热力图、不比较排名。
@@ -70,18 +67,6 @@ LTC_PAPER_REFERENCE = {
     (11, 6): ("Z_S", "LAION 背景 S 最强"),
     (11, 3): ("Z_SY", "LAION 官方 s_heads 第二"),
 }
-
-
-def resolve_weight(tag, weight):
-    """--weight auto 时按 tag 推断：含 laion → laion，否则 openai。"""
-    if weight != "auto":
-        return weight
-    return "laion" if "laion" in (tag or "").lower() else "openai"
-
-
-def read_csv(name):
-    with open(CSV_DIR / name, newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def plot_heatmap(neg, out_png, ltc_heads, weight_label):

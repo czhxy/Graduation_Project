@@ -22,9 +22,13 @@
 """
 
 import csv
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.intervene.select_heads import build_union, load_scores, top_k
+
 CSV = ROOT / "code" / "results" / "csv"
 OUT_CSV = CSV / "head_metric_overlap_laion.csv"
 OUT_MD = ROOT / "paper" / "00_开题" / "选头指标重合_2026-12-07.md"
@@ -39,27 +43,8 @@ DIR_FILES = {
 }
 
 
-def load(name, field):
-    """读 CSV，返回 {(layer, head): score}。"""
-    with open(CSV / name, encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))
-    return {(int(r["layer"]), int(r["head"])): float(r[field]) for r in rows}
-
-
-def top(scores, k):
-    """按分数降序取前 k 个头。"""
-    return [h for h, _ in sorted(scores.items(), key=lambda kv: -kv[1])[:k]]
-
-
-def union_top(cont_w, cont_l, k):
-    """两方向 top-k 交替取、去重、截到 k（与 47/51 一致）。"""
-    w, l = top(cont_w, k), top(cont_l, k)
-    u = []
-    for i in range(k):
-        for x in (w, l):
-            if i < len(x) and x[i] not in u:
-                u.append(x[i])
-    return u[:k]
+def union_top(water, land, k):
+    return build_union(top_k(water, k), top_k(land, k), k, "alternate", water, land)
 
 
 def overlap(a, b):
@@ -97,8 +82,8 @@ def fmt(heads):
 
 
 def main():
-    cont = {d: load(f, "score_cont") for d, f in CONT_FILES.items()}
-    dire = {d: load(f, "score") for d, f in DIR_FILES.items()}
+    cont = {d: load_scores(CSV / f, "score_cont") for d, f in CONT_FILES.items()}
+    dire = {d: load_scores(CSV / f, "score") for d, f in DIR_FILES.items()}
 
     print("=" * 72)
     print("负组对比分（score_cont） vs 背景方向分（score_dir），train，LAION")
@@ -108,7 +93,7 @@ def main():
     rows = []
     for d in ("water", "land"):
         for k in (1, 3, 5, 10):
-            c, s = top(cont[d], k), top(dire[d], k)
+            c, s = top_k(cont[d], k), top_k(dire[d], k)
             inter, n, jac = overlap(c, s)
             rows.append({
                 "direction": d, "k": k,
@@ -179,7 +164,7 @@ def main():
     L.append("## 3. 逐头对照（k=5）")
     L.append("")
     for d, cn in (("water", "水面"), ("land", "陆地")):
-        c5, s5 = top(cont[d], 5), top(dire[d], 5)
+        c5, s5 = top_k(cont[d], 5), top_k(dire[d], 5)
         L.append(f"### {cn}方向")
         L.append("")
         L.append("| 排名 | 负组对比头 | score_cont | 方向分头 | score_dir |")

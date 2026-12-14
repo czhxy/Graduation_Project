@@ -14,7 +14,7 @@
 
 约定：
     - 默认不执行、不碰 test；test 步骤需 --include-test 且标注“只评一次”；
-    - 18_ltc_repro_eval.py 用 ltc 环境，其余用 clipbg；
+    - LTC 相关步骤使用 ltc 环境，其他步骤使用 clipbg；
     - 所有命令带 CUDA_MODULE_LOADING=LAZY（本机系统内存紧张时防 WDDM OOM）。
 """
 import argparse
@@ -24,8 +24,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PY_CLIPBG = r"F:\anaconda\envs\clipbg\python.exe"
-PY_LTC = r"F:\anaconda\envs\ltc\python.exe"
+PY_CLIPBG = os.getenv("CLIPBG_PYTHON", r"F:\anaconda\envs\clipbg\python.exe")
+PY_LTC = os.getenv("LTC_PYTHON", r"F:\anaconda\envs\ltc\python.exe")
 
 STEPS = [
     dict(id="env", name="环境自检", interp="clipbg", script="00_check_env.py"),
@@ -42,7 +42,10 @@ STEPS = [
          script="16_swap_score.py", args=["--split", "test", "--allow-test"], test=True),
     dict(id="s46", name="test 基线复算", interp="clipbg", script="17_s46_recheck.py",
          test=True),
-    dict(id="ltc", name="LTC-MA 动态选头（PRS 贡献编辑，OpenAI）", interp="ltc", script="18_ltc_repro_eval.py"),
+    dict(id="ltc", name="LTC-MA 动态选头（PRS 贡献编辑，OpenAI）", interp="ltc", script="18_ltc_repro_eval.py",
+         args=["--splits", "val", "--classifier-npy", "_classifier_task_prompt.npy"]),
+    dict(id="ltc_test", name="OpenAI LTC-MA (test)", interp="ltc", script="18_ltc_repro_eval.py",
+         args=["--splits", "test", "--classifier-npy", "_classifier_task_prompt.npy"], test=True),
     dict(id="b4", name="B4 头评分 demo", interp="clipbg", script="20_head_scores_demo.py"),
     dict(id="ablation", name="消融体检", interp="clipbg", script="21_ablation_smoke.py"),
     dict(id="heads_neg", name="负组对比选头", interp="clipbg", script="22_shortcut_heads.py"),
@@ -64,15 +67,23 @@ STEPS = [
          test=True),
     dict(id="bg_intervene", name="背景识别复评", interp="clipbg",
          script="28_bg_probe_intervene.py"),
+    dict(id="maki_val", name="LAION 主表验证集评测", interp="ltc",
+         script="47_eval_ma_ki_sets.py", args=["--split", "val"]),
     dict(id="tables_laion", name="LAION 主表(k=3, MA+KI)", interp="clipbg",
          script="29_make_result_tables.py", args=["--tag", "laion"]),
     # OpenAI 对照表：保留作骨干敏感性对比，不是 LAION 主表
     dict(id="tables_openai_ref", name="OpenAI 对照表(k=2)", interp="clipbg",
          script="29_make_result_tables.py", args=["--tag", "openai"]),
-    dict(id="audit", name="实验账本审计", interp="clipbg", script="30_audit_results.py"),
+    dict(id="audit", name="早期 OpenAI 实验账本审计", interp="clipbg", script="30_audit_results.py"),
 ]
 
 ARTIFACTS = [
+    "code/results/csv/shortcut_sets_val_laion_maki.csv",
+    "code/results/csv/shortcut_sets_test_laion_maki.csv",
+    "code/results/csv/swap_score_intervene_laion.csv",
+    "code/results/csv/bg_probe_intervene_laion.csv",
+    "code/results/csv/b3_independent_scenes_laion.csv",
+    "paper/03_图表/tables/table_bg_probe.md",
     "code/results/csv/baseline_val.csv",
     "code/results/csv/baseline_test.csv",
     "code/results/csv/swap_score.csv",
@@ -90,6 +101,11 @@ ARTIFACTS = [
 
 def python_of(interp):
     return PY_LTC if interp == "ltc" else PY_CLIPBG
+
+
+def command(step):
+    script = ROOT / "code" / "scripts" / step["script"]
+    return [python_of(step["interp"]), str(script), *step.get("args", [])]
 
 
 def print_list():
@@ -125,8 +141,7 @@ def run_steps(ids, include_test):
         if s.get("test") and not include_test:
             print(f"跳过 test 步骤 {s['id']}（需要 --include-test）")
             continue
-        cmd = [python_of(s["interp"]), str(ROOT / "code" / "scripts" / s["script"])]
-        cmd += s.get("args", [])
+        cmd = command(s)
         print(f"\n>>> [{s['id']}] {s['name']}\n    {' '.join(cmd)}")
         r = subprocess.run(cmd, cwd=str(ROOT), env=env)
         if r.returncode != 0:
@@ -153,8 +168,7 @@ def main():
             if s.get("test"):
                 print(f"[skip-test] {s['id']}")
                 continue
-            cmd = [python_of(s["interp"]), str(ROOT / "code" / "scripts" / s["script"])]
-            cmd += s.get("args", [])
+            cmd = command(s)
             print("  " + " ".join(cmd))
         return
     run_steps([x.strip() for x in args.run.split(",") if x.strip()], args.include_test)

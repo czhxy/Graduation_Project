@@ -26,24 +26,20 @@
 """
 
 import csv
-import importlib.util
 import sys
 from pathlib import Path
 
 import torch
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
 
-SPEC = importlib.util.spec_from_file_location("m47", HERE / "47_eval_ma_ki_sets.py")
-m47 = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(m47)
+from src.eval import maki
 
 CSV = ROOT / "code" / "results" / "csv"
 OUT_CSV = CSV / "cont_bootstrap_laion.csv"
 OUT_MD = ROOT / "paper" / "00_开题" / "选头指标_bootstrap_2026-12-07.md"
-PKL_DIR = str(m47.LTC_DIR / "output_dir_laion")
+PKL_DIR = str(maki.LTC_DIR / "output_dir_laion")
 
 # LTC pkl 的组编码：0=LL, 1=LW(水面负组), 2=WL(陆地负组), 3=WW
 DIRECTIONS = {
@@ -88,9 +84,7 @@ def fmt(heads):
 
 def main():
     print("加载 train pkl ...")
-    attns, mlps, classifier, labels, grp_labels, grp_counts, _ = m47.load_bg_ds(
-        "binary_waterbirds", "ViT-B-16", PKL_DIR, test=False, val=False,
-    )
+    attns, mlps, classifier, labels, grp_labels, grp_counts, _ = maki.load_split(PKL_DIR, "train")
     print(f"attns={tuple(attns.shape)} mlps={tuple(mlps.shape)} "
           f"classifier={tuple(classifier.shape)} labels={tuple(labels.shape)}")
     counts = torch.bincount(grp_labels.long(), minlength=4).tolist()

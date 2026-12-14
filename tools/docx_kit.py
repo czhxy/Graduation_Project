@@ -364,30 +364,6 @@ def _apply_widths(t, widths):
                 row.cells[i].width = Cm(w)
 
 
-def _clear_borders(t):
-    """去掉表格全部边框（封面元信息表用）。"""
-    tblPr = t._tbl.tblPr
-    for existing in tblPr.findall(qn("w:tblBorders")):
-        tblPr.remove(existing)
-    borders = OxmlElement("w:tblBorders")
-    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
-        el = OxmlElement(f"w:{side}")
-        el.set(qn("w:val"), "none")
-        el.set(qn("w:sz"), "0")
-        el.set(qn("w:space"), "0")
-        borders.append(el)
-    anchor = None
-    for tag in ("w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook",
-                "w:tblCaption", "w:tblDescription"):
-        anchor = tblPr.find(qn(tag))
-        if anchor is not None:
-            break
-    if anchor is not None:
-        anchor.addprevious(borders)
-    else:
-        tblPr.append(borders)
-
-
 def callout(doc, title, lines, kind="info"):
     """带底纹的提示框。kind: info / warn / ok"""
     bg = {"info": BOX_BG, "warn": WARN_BG, "ok": OK_BG}.get(kind, BOX_BG)
@@ -516,3 +492,10 @@ def page_break(doc):
 def save(doc, path):
     doc.save(path)
     return path
+
+
+def figure(doc, path, text, width):
+    para = doc.add_paragraph()
+    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    para.add_run().add_picture(str(path), width=Cm(width))
+    caption(doc, text)

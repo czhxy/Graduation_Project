@@ -22,6 +22,7 @@
 """
 import argparse
 import csv
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -30,6 +31,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.ltc_heads import LTC_HEADS_BY_WEIGHT, WEIGHT_LABEL, resolve_weight
+from src.results import read_csv
+
 CSV_DIR = ROOT / "code" / "results" / "csv"
 OUT_FIG = ROOT / "code" / "results" / "figures" / "w9"
 
@@ -39,26 +44,6 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 C_WATER, C_LAND = "#e07b39", "#7b5ea7"
-
-# 每个权重的 LTC-MA 头集合；只在同一权重内比较。
-LTC_HEADS_BY_WEIGHT = {
-    # 论文主线：官方 pred_biased_cls_heads
-    "laion": [(10, 10), (11, 3), (11, 6)],
-    # 参照：OpenAI 本数据 train 动态选头
-    "openai": [(11, 3), (11, 9), (9, 6)],
-}
-WEIGHT_LABEL = {"laion": "LAION（主线）", "openai": "OpenAI（参照）"}
-
-
-def resolve_weight(tag, weight):
-    if weight != "auto":
-        return weight
-    return "laion" if "laion" in (tag or "").lower() else "openai"
-
-
-def read_csv(name):
-    with open(CSV_DIR / name, newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def load(path, field):

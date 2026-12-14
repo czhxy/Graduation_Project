@@ -7,7 +7,6 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import docx_kit as K
-import plan_spec as S
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                    "docs", "02_最终成果清单与验收标准.docx")
@@ -579,6 +578,7 @@ K.p(doc, "")
 K.caption(doc, "本清单与 01 号（做什么）、05 号（何时做）配套；"
                "05 号文档的里程碑表给出了每项成果的完成周次。")
 
-K.save(doc, OUT)
-print("OK ->", OUT)
 
+if __name__ == "__main__":
+    K.save(doc, OUT)
+    print("OK ->", OUT)

@@ -26,7 +26,6 @@
 import argparse
 import csv
 import random
-import re
 import sys
 import time
 from datetime import datetime
@@ -34,6 +33,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.results import upsert_csv
+from src.runtime import RunLog, read_config
+from src.eval.clip_model import load_frozen_clip
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -48,37 +50,7 @@ CONFIG = ROOT / "code" / "configs" / "base.yaml"
 WATER_CONCEPTS = {"water", "water surface", "lake", "ocean"}
 LAND_CONCEPTS = {"land", "grass", "ground"}
 
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    cfg = {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-    }
-    m = re.search(r"^\s*background:\s*\[([^\]]+)\]", text, re.MULTILINE)
-    cfg["concepts_bg"] = [s.strip() for s in m.group(1).split(",")] if m else []
-    m = re.search(r"^\s*foreground:\s*\[([^\]]+)\]", text, re.MULTILINE)
-    cfg["concepts_fg"] = [s.strip() for s in m.group(1).split(",")] if m else []
-    return cfg
+log = RunLog()
 
 
 def embed(model, tokenizer, concepts, device):
@@ -171,30 +143,14 @@ def main():
     log(f"[0] run_id = {run_id} | source={args.source} | split={args.select_split}")
     log(f"    重采样 {args.repeats} 次 × {args.frac:.0%}（按四组比例分层）")
 
-    import open_clip
-    from open_clip.transform import image_transform
 
     torch.manual_seed(cfg["seed"])
     use_cuda = torch.cuda.is_available() and cfg["device"] in ("auto", "cuda")
     device = torch.device("cuda" if use_cuda else "cpu")
     log(f"[1] 设备：{device}")
 
-    if args.pretrained == "openai":
-        model = open_clip.load_openai_model(
-            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-            device=str(device), precision="fp32")
-    else:
-        model, _, _ = open_clip.create_model_and_transforms(
-            cfg["model_name"], pretrained=args.pretrained,
-            device=str(device), precision="fp32")
-    model.eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
+    model, pre, tokenizer = load_frozen_clip(cfg, args.pretrained, device)
 
-    pre = image_transform(cfg["image_size"], is_train=False,
-                          mean=open_clip.OPENAI_DATASET_MEAN,
-                          std=open_clip.OPENAI_DATASET_STD)
-    tokenizer = open_clip.get_tokenizer(cfg["model_name"])
 
     u_water = unit_mean(embed(model, tokenizer,
                               [c for c in cfg["concepts_bg"] if c.lower() in WATER_CONCEPTS], device))
@@ -252,21 +208,13 @@ def main():
             f"top5 重合={np.mean(t5):.1f}/5")
 
     csv_path = cfg["results_dir"] / "csv" / f"stability_spearman{suffix}.csv"
-    old = []
-    if csv_path.exists():
-        with open(csv_path, newline="", encoding="utf-8") as f:
-            old = [r for r in csv.DictReader(f) if r.get("run_id") != run_id]
-    old.extend(rows)
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(old)
+    upsert_csv(csv_path, rows)
 
     log_path = cfg["logs_dir"] / f"stability_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"\n[6] CSV → {csv_path.relative_to(ROOT)}（{len(rows)} 行）")
     log(f"总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
     log("\n[7] 结论")
     for name in ("water", "land"):

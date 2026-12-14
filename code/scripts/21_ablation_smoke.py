@@ -5,7 +5,7 @@
 解释器选 F:\\anaconda\\envs\\clipbg\\python.exe。
 
 【这一步做什么】
-    真正实现项目主实验要求的「前向中间激活消融」：在 out_proj 之前，把选中头
+    补充实验使用「前向中间激活消融」：在 out_proj 之前，把选中头
     在每一层的输出替换为**数据集均值**（逐个 token 位置求均值），模型权重不变。
     然后做三组自检 + 一个对照：
 
@@ -18,7 +18,7 @@
 
 【为什么要单独做】
     `18_ltc_repro_eval.py` 是在 PRS pkl 上做线性重算（表征贡献编辑），
-    与「中间激活消融」不等价（LayerNorm / 非线性）。本项目主实验用后者。
+    与「中间激活消融」不等价（LayerNorm / 非线性）。主表由脚本 47 执行 PRS MA 与 MA+KI。
 
 【输入 / 输出】
     均值统计：默认 train（4795 张；--stats-limit 可冒烟），缓存到
@@ -33,8 +33,6 @@
     python code/scripts/21_ablation_smoke.py --fresh-stats       # 重新统计均值
 """
 import argparse
-import csv
-import re
 import sys
 import time
 from datetime import datetime
@@ -42,6 +40,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.results import upsert_csv
+from src.runtime import RunLog, read_config
+from src.eval.clip_model import load_frozen_clip
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -50,7 +51,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from src.data.waterbirds import WaterbirdsDataset, GROUP_NAMES  # noqa: E402
+from src.data.waterbirds import WaterbirdsDataset  # noqa: E402
 from src.eval.zeroshot import (                               # noqa: E402
     build_text_embeddings, collate_batch, compute_metrics,
     format_metrics, predict_dataset,
@@ -60,37 +61,7 @@ from src.intervene import HeadAblator                         # noqa: E402
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
 LTC_REF_HEADS = [(11, 3), (11, 9), (9, 6)]                    # OpenAI 动态选头（2026-11-30；非论文固定头）
 
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    cfg = {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
-        "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
-    }
-    cfg["class_names"] = [s.strip() for s in cfg["class_names"].split(",") if s.strip()]
-    return cfg
+log = RunLog()
 
 
 def evaluate(model, ds, text_embed, device, batch_size):
@@ -107,20 +78,6 @@ def rows_equal(a, b):
            (rb["img_id"], rb["pred"], rb["s_land"], rb["s_water"]):
             return False, f"img_id={ra['img_id']} 不一致"
     return True, "逐样本预测与分数完全一致"
-
-
-def upsert_csv(path, rows):
-    old = []
-    if path.exists():
-        with open(path, newline="", encoding="utf-8") as f:
-            old = [r for r in csv.DictReader(f)
-                   if (r.get("run_id"), r.get("method"))
-                   not in {(n["run_id"], n["method"]) for n in rows}]
-    old.extend(rows)
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(old)
 
 
 def main():
@@ -155,30 +112,14 @@ def main():
         + (f"（前 {args.stats_limit} 张）" if args.stats_limit else "（全量）"))
     log(f"    评测 split={args.split} | 干预头={heads}")
 
-    import open_clip
-    from open_clip.transform import image_transform
 
     torch.manual_seed(cfg["seed"])
     use_cuda = torch.cuda.is_available() and cfg["device"] in ("auto", "cuda")
     device = torch.device("cuda" if use_cuda else "cpu")
     log(f"[1] 设备：{device}")
 
-    if args.pretrained == "openai":
-        model = open_clip.load_openai_model(
-            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-            device=str(device), precision="fp32")
-    else:
-        model, _, _ = open_clip.create_model_and_transforms(
-            cfg["model_name"], pretrained=args.pretrained,
-            device=str(device), precision="fp32")
-    model.eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
+    model, pre, tokenizer = load_frozen_clip(cfg, args.pretrained, device)
 
-    pre = image_transform(cfg["image_size"], is_train=False,
-                          mean=open_clip.OPENAI_DATASET_MEAN,
-                          std=open_clip.OPENAI_DATASET_STD)
-    tokenizer = open_clip.get_tokenizer(cfg["model_name"])
     prompts = [cfg["prompt_template"].format(**{"class": c}) for c in cfg["class_names"]]
     text_embed, _ = build_text_embeddings(
         model, tokenizer, class_names=cfg["class_names"],
@@ -285,13 +226,13 @@ def main():
         row("restore", m_back, [], "撤销干预后复测（自检 C）"),
     ]
     out_csv = csv_dir / "ablation_smoke.csv"
-    upsert_csv(out_csv, new_rows)
+    upsert_csv(out_csv, new_rows, keys=("run_id", "method"))
     log(f"\n[9] CSV → {out_csv.relative_to(ROOT)}（3 行）")
 
     log_path = cfg["logs_dir"] / f"ablation_smoke_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
     # ---------- 10. 结论 ----------
     log("\n[10] 结论")

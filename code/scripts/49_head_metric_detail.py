@@ -38,6 +38,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
+
 CSV = ROOT / "code" / "results" / "csv"
 OUT_CSV = CSV / "head_metric_detail_laion.csv"
 OUT_PNG = ROOT / "code" / "results" / "figures" / "w7" / "head_metric_detail_laion.png"
@@ -66,15 +69,6 @@ BLUE = "#2a78d6"
 ORANGE = "#eb6834"
 GRAY = "#8a8a8a"
 GREEN = "#2e8b57"
-
-
-def read_csv(name):
-    with open(CSV / name, "r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def f4(x):
-    return f"{float(x):+.6f}"
 
 
 def main():

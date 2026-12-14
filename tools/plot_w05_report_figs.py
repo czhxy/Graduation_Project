@@ -8,7 +8,6 @@
 用法：
     F:\\python\\python.exe tools/plot_w05_report_figs.py
 """
-import csv
 import sys
 from pathlib import Path
 
@@ -18,6 +17,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
+
 CSV = ROOT / "code" / "results" / "csv"
 OUT = ROOT / "paper" / "03_图表"
 
@@ -37,11 +39,6 @@ GRAY = "#8a8a8a"
 GREEN = "#2e8b57"
 PURPLE = "#7b5aa6"
 RED = "#b03024"
-
-
-def read_csv(name):
-    with open(CSV / name, "r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
 
 
 def pct(x):

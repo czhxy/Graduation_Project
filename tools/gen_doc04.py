@@ -17,14 +17,12 @@ import docx_kit as K          # noqa: E402
 import plan_spec as P         # noqa: E402
 
 # 代码块排版收紧：去掉空行（每行都占版面高度），保留段落注释保证可读
-_orig_code_block = K.code_block
 
 
 def _compact_code_block(document, text, size=8.5):
-    return _orig_code_block(document, text.replace("\n\n", "\n"), size=size)
+    return K.code_block(document, text.replace("\n\n", "\n"), size=size)
 
 
-K.code_block = _compact_code_block
 
 OUT = ROOT / "docs" / "04_软件与环境配置.docx"
 DOC_NAME = "04 · 软件与环境配置"
@@ -442,12 +440,12 @@ K.p(doc, "报「conda 不是内部或外部命令」是正常现象：说明用�
 K.h2(doc, "3.2 配置镜像、建环境、装依赖（S03–S06）")
 K.p(doc, "为什么配镜像：本机 .condarc 目前还不存在（2026-11-15 实测），conda 仍走境外 defaults，"
          "建环境时解析 repodata 会明显变慢。镜像只加速下载，包内容由哈希保证不变。")
-K.code_block(doc, CODE_CONDA_RC, size=8.5)
+_compact_code_block(doc, CODE_CONDA_RC, size=8.5)
 K.p(doc, "为什么用 3.12 而不是 3.10：pip 缓存里已有 torch 2.7.0+cu126 的 cp312 wheel（2.58 GB），用 3.12 时几乎不下载；"
          "并且 Python 3.12.16 + torch 2.7.0+cu126 + torchvision 0.22.0+cu126 这套组合已在本机 RTX 4060 上实测通过"
          "（cuda 可用、00_check_env.py 打到 SELF-CHECK PASS）。若坚持 3.10，代价是缓存作废、重下约 2.5 GB，"
          "而且没有本机实测记录。")
-K.code_block(doc, CODE_INSTALL, size=8)
+_compact_code_block(doc, CODE_INSTALL, size=8)
 K.p(doc, "关键点：Windows 上 PyPI 与国内镜像是 CPU-only 版 torch，装完 torch.cuda.is_available() 会是 False，"
          "必须从官方 CUDA 索引装 cu126 轮子——「镜像不等于万能」的典型例子。官方源超时就挂代理，或加 "
          "-f https://download.pytorch.org/whl/cu126/torch_stable.html 只从官方源找大文件，别退回镜像装 CPU 版。"
@@ -461,7 +459,7 @@ K.h1(doc, "四、环境自检：一条命令确认「能用」")
 K.p(doc, "环境问题必须在 W1 暴露。等 W5 做换景样本时才发现 torch 是 CPU 版，损失的是整周。"
          "下面这份脚本三十秒跑完，输出存进 results/logs/ 作为两台机器的一致性证据。")
 K.h2(doc, "4.1 脚本全文")
-K.code_block(doc, CODE_SELFCHECK, size=7.6)
+_compact_code_block(doc, CODE_SELFCHECK, size=7.6)
 K.p(doc, "W1 建好环境后先跑 python scripts/00_check_env.py；装好 CLIP 权重后再跑 "
          "python scripts/00_check_env.py --with-clip（脚本头注释仍按旧排期写着「第 3 周」，新版 27 周把权重下载"
          "压到了 W1，以本文的 W1 为准）。"
@@ -498,7 +496,7 @@ K.callout(doc, "数据来源与已经核实的事实", [
     "结论都建立在这张表上。解压与校验记录见 data/raw/_waterbirds_report.txt 与 code/results/csv/group_stats.csv。",
 ], kind="warn")
 K.h2(doc, "5.1 目录与完整性校验")
-K.code_block(doc, CODE_DATASET_TREE, size=8.5)
+_compact_code_block(doc, CODE_DATASET_TREE, size=8.5)
 K.p(doc, "解压后先做四件事，任一项不过就别往下走：① metadata 行数 = 图像数（本机实测 11,788 行 / 11,788 张 / "
          "0 缺失）；② 每个 split 的 2×2 四格都 > 0；③ 无 0 字节文件；④ 掩码数 = 图像数"
          "（本机实测 11,788 个，2026-11-25 已通过；见 5.4）。")
@@ -508,7 +506,7 @@ K.p(doc, "目录上还有一层：<项目根>/data/ 的四个子目录各管一�
 K.h2(doc, "5.2 四组统计脚本（可直接运行）")
 K.p(doc, "只用标准库，环境刚建好就能跑。输出 train/val/test 三张 2×2 交叉表、每行合计、最小组占比与"
          "缺失图像数；数字填进 5.3 的表，就是 02 号文档「四组样本统计表」的口径。")
-K.code_block(doc, CODE_DATASET_STATS, size=7.8)
+_compact_code_block(doc, CODE_DATASET_STATS, size=7.8)
 K.h2(doc, "5.3 结果填写")
 K.p(doc, "把脚本输出的三行数字填成 2×2 交叉表（train/val/test 各一行，四组各一格 + 合计一列），即 02 号文档"
          "「四组样本统计表」的口径。本机已跑过一次，四组数已是实测值（见 code/results/csv/group_stats.csv）；"
@@ -554,7 +552,7 @@ K.p(doc, "open_clip 的下载走 huggingface_hub，设两个环境变量就够�
          "data/cache/huggingface，别写到 C 盘用户目录。把脚本里的 IMAGE 换成 data/raw/waterbirds/ 下任意一张图；"
          "W1 的验收标准就是打印出两个类别的相似度分数且大小关系合理。若报 unexpected keyword argument，"
          "去掉 cache_dir、改用 HF_HOME。")
-K.code_block(doc, CODE_CLIP_LOAD, size=7.8)
+_compact_code_block(doc, CODE_CLIP_LOAD, size=7.8)
 K.h2(doc, "6.1 冻结模型的三条纪律")
 K.p(doc, "① model.eval() 关 dropout、固定 BN；② p.requires_grad_(False) 彻底关梯度（留着会为每次前向建计算图，"
          "显存翻倍）；③ torch.no_grad() 包住前向——hook 在 no_grad 下仍能改输出，这正是干预模块能工作的原因。"
@@ -631,7 +629,7 @@ K.p(doc, "★ 排期结论：全部实验在本机 4060 上都能跑完，最重
 K.h1(doc, "九、目录结构：代码 / 数据 / 结果 / 论文四分离")
 K.p(doc, "做到第 18 周最容易出的问题不是模型不 work，而是「找不到当时跑出这个数的脚本」。四分离的目的很直接："
          "任何一张图、任何一个数字都能反查到生成它的代码与配置。")
-K.code_block(doc, CODE_PROJECT_TREE, size=8.5)
+_compact_code_block(doc, CODE_PROJECT_TREE, size=8.5)
 K.p(doc, "code/scripts/ 的编号规划如下（与 code/README.md 一致）。**编号是规划，实际以 code/scripts 目录为准**："
          "目前真实存在的只有 00_check_env.py、01_stats_groups.py、02_make_masks.py，其余按周次逐步补齐——"
          "别以为编号写了脚本就有。")
@@ -665,10 +663,10 @@ K.p(doc, "可复现性有两半：环境（第 2、3 节）和记录（本节）
          "出来的」，缺一不可。一条 commit 只做一件事，格式 type(scope): 一句话，type 只用五种：chore（环境）、"
          "feat（新功能）、fix（修 bug）、exp（实验设置）、docs（文档）。跑出主结果那次的 commit 号要抄进"
          "实验记录表——这是「数字能反查到代码」的唯一保证。")
-K.code_block(doc, CODE_GIT, size=8.5)
+_compact_code_block(doc, CODE_GIT, size=8.5)
 K.p(doc, "分支策略：main 永远保持「能跑出当前论文数字」；新想法开 exp/<日期>-<主题> 分支，跑通再合回；"
          "答辩前一晚不做任何合并。本课题不做训练，但「随机选头对照」必须可复现，所以随机源统一入口：")
-K.code_block(doc, CODE_SEED, size=8.5)
+_compact_code_block(doc, CODE_SEED, size=8.5)
 K.h2(doc, "10.1 实验记录表（每次运行一行）")
 K.table(doc,
         ["字段", "含义", "示例 / 填法"],
@@ -808,65 +806,68 @@ K.bullet(doc, [("第三方与开源状态：", {"bold": True}),
                 "作者主页）。", {})])
 
 # --------------------------------------------------------------- 保存
-K.save(doc, OUT)
-
-# ===================================================================== 自检
-from docx import Document                       # noqa: E402
-from docx.oxml.ns import qn                     # noqa: E402
-from docx.shared import Pt                      # noqa: E402
 
 
-def _table_kind(t):
-    """按单元格数 + 底纹判定构件类型：code / callout / table。"""
-    try:
-        cells = t.rows[0].cells
-    except IndexError:
-        return "other"
-    ncell = len(cells)
-    fill = None
-    tcPr = cells[0]._tc.tcPr
-    if tcPr is not None:
-        shd = tcPr.find(qn("w:shd"))
-        if shd is not None:
-            fill = shd.get(qn("w:fill"))
-    if ncell == 1 and fill == "F4F4F4":
-        return "code"
-    if ncell == 1 and fill in ("F2F5F9", "FDF0E6", "EAF4EC"):
-        return "callout"
-    return "table"
+if __name__ == "__main__":
+    K.save(doc, OUT)
+
+    # ===================================================================== 自检
+    from docx import Document                       # noqa: E402
+    from docx.oxml.ns import qn                     # noqa: E402
+    from docx.shared import Pt                      # noqa: E402
 
 
-d2 = Document(str(OUT))
-kinds = [_table_kind(t) for t in d2.tables]
-n_table, n_code = kinds.count("table"), kinds.count("code")
-n_callout = kinds.count("callout")
+    def _table_kind(t):
+        """按单元格数 + 底纹判定构件类型：code / callout / table。"""
+        try:
+            cells = t.rows[0].cells
+        except IndexError:
+            return "other"
+        ncell = len(cells)
+        fill = None
+        tcPr = cells[0]._tc.tcPr
+        if tcPr is not None:
+            shd = tcPr.find(qn("w:shd"))
+            if shd is not None:
+                fill = shd.get(qn("w:fill"))
+        if ncell == 1 and fill == "F4F4F4":
+            return "code"
+        if ncell == 1 and fill in ("F2F5F9", "FDF0E6", "EAF4EC"):
+            return "callout"
+        return "table"
 
-h1_list = []
-for para in d2.paragraphs:
-    txt = para.text.strip()
-    if not txt:
-        continue
-    for run in para.runs:
-        if run.font.size == Pt(17) and run.font.bold:
-            h1_list.append(txt)
-            break
 
-n_chars = sum(len(pp.text) for pp in d2.paragraphs)
-tbl_rows = sum(len(t.rows) for t in d2.tables)
-code_lines = sum(len(c.paragraphs) for t, k in zip(d2.tables, kinds) if k == "code"
-                 for c in t.rows[0].cells)
+    d2 = Document(str(OUT))
+    kinds = [_table_kind(t) for t in d2.tables]
+    n_table, n_code = kinds.count("table"), kinds.count("code")
+    n_callout = kinds.count("callout")
 
-print("=" * 62)
-print(f"OUT        : {OUT.name}")
-print(f"paragraphs : {len(d2.paragraphs)}")
-print(f"tables     : {len(d2.tables)} (normal={n_table} code={n_code} callout={n_callout})")
-print(f"body chars : {n_chars} | table rows={tbl_rows} | code lines={code_lines}")
-print(f"h1 count   : {len(h1_list)}")
-print("-" * 62)
-for i, h in enumerate(h1_list, 1):
-    print(f"  {i:02d}. {h}")
-print("=" * 62)
-assert n_table >= 6, f"规范表格数不足：{n_table}"
-assert n_code >= 3, f"代码块数不足：{n_code}"
-assert len(h1_list) >= 11, f"一级标题数不足：{len(h1_list)}"
-print("SELF-CHECK PASS: tables / code blocks / h1 all sufficient.")
+    h1_list = []
+    for para in d2.paragraphs:
+        txt = para.text.strip()
+        if not txt:
+            continue
+        for run in para.runs:
+            if run.font.size == Pt(17) and run.font.bold:
+                h1_list.append(txt)
+                break
+
+    n_chars = sum(len(pp.text) for pp in d2.paragraphs)
+    tbl_rows = sum(len(t.rows) for t in d2.tables)
+    code_lines = sum(len(c.paragraphs) for t, k in zip(d2.tables, kinds) if k == "code"
+                     for c in t.rows[0].cells)
+
+    print("=" * 62)
+    print(f"OUT        : {OUT.name}")
+    print(f"paragraphs : {len(d2.paragraphs)}")
+    print(f"tables     : {len(d2.tables)} (normal={n_table} code={n_code} callout={n_callout})")
+    print(f"body chars : {n_chars} | table rows={tbl_rows} | code lines={code_lines}")
+    print(f"h1 count   : {len(h1_list)}")
+    print("-" * 62)
+    for i, h in enumerate(h1_list, 1):
+        print(f"  {i:02d}. {h}")
+    print("=" * 62)
+    assert n_table >= 6, f"规范表格数不足：{n_table}"
+    assert n_code >= 3, f"代码块数不足：{n_code}"
+    assert len(h1_list) >= 11, f"一级标题数不足：{len(h1_list)}"
+    print("SELF-CHECK PASS: tables / code blocks / h1 all sufficient.")

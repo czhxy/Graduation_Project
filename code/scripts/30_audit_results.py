@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""实验账本审计：检查 results/csv 的数字是否可溯源、口径是否一致。
+"""早期 OpenAI 实验账本审计：检查 results/csv 的数字是否可溯源、口径是否一致。
 
 在 PyCharm 里：右键本文件 → Run '30_audit_results'。
 解释器选 F:\\anaconda\\envs\\clipbg\\python.exe（纯 CPU，不加载模型）。

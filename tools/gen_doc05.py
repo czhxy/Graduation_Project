@@ -318,5 +318,7 @@ K.table(doc,
 K.p(doc, "")
 K.caption(doc, "本计划与 01 号（做什么）、02 号（交什么）配套；周次与 06 号 Excel 追踪表完全一致。")
 
-K.save(doc, OUT)
-print("OK ->", OUT)
+
+if __name__ == "__main__":
+    K.save(doc, OUT)
+    print("OK ->", OUT)

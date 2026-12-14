@@ -26,7 +26,6 @@
 """
 
 import argparse
-import csv
 import json
 import random
 import sys
@@ -37,15 +36,17 @@ import torch
 
 # 项目根与官方代码目录（不写死盘符，换机可跑）
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import upsert_csv
+from src.eval.maki import GROUP_NAMES, act_baseline, act_ma, apply_ki, evaluate, ki_replacements
+
 LTC_DIR = ROOT / "third_party" / "CLIP_LTC"
 sys.path.insert(0, str(LTC_DIR))
 
 from utils.factory import create_model_and_transforms, get_tokenizer  # noqa: E402
-from utils.roboshot import rs_ortho  # noqa: E402
 from utils.eval_utils import get_correct_wrong, get_counts, get_impt_heads  # noqa: E402
 from main_bg import (  # noqa: E402
     load_bg_ds,
-    get_group_perf,
     get_biased_pos,
     wb_biased_grps,
     biased_cls_heads,
@@ -53,13 +54,6 @@ from main_bg import (  # noqa: E402
 )
 
 # 官方 group id：0=landbird_land, 1=landbird_water, 2=waterbird_land, 3=waterbird_water
-GROUP_NAMES = {
-    0: "landbird_on_land",
-    1: "landbird_on_water",
-    2: "waterbird_on_land",
-    3: "waterbird_on_water",
-}
-# 项目报告顺序：水面捷径负组、陆地捷径负组、两个多数组
 PROJECT_ORDER = [3, 2, 0, 1]
 
 
@@ -103,56 +97,6 @@ def select_dynamic(dataset, model, pkl_dir, split, log):
 def paper_heads(model):
     """官方硬编码的论文头（ViT-B/16：Z_SY=[(10,10),(11,3)]，Z_Y=[(11,5),(10,2)]）。"""
     return list(biased_cls_heads[model]), list(unbiased_cls_heads[model])
-
-
-def act_baseline(attns, mlps):
-    """CLS 表征 = 所有头贡献 + 所有 MLP 贡献。"""
-    return attns.sum(dim=(1, 2)) + mlps.sum(dim=1)
-
-
-def act_ma(attns, mlps, heads):
-    """等价于官方 ablate(...,'mean') 后求和，但只对选中头做增量替换，避免 clone 整份张量。"""
-    act = act_baseline(attns, mlps).clone()
-    for l, h in heads:
-        head = attns[:, l, h]                       # (N, 512)，高级索引会复制这一片
-        act = act - head + head.mean(0, keepdim=True)
-    return act
-
-
-def act_ki(attns, mlps, heads, model, tokenizer, dataset, accept_no=0):
-    """只做 KI：把目标头状态投影到类别判别文本方向，再替换回总量。"""
-    act = act_baseline(attns, mlps).clone()
-    for l, h in heads:
-        head = attns[:, l, h]
-        new_head = rs_ortho(head.numpy(), model, tokenizer, dataset,
-                            mode="accept", accept_no=accept_no)
-        act = act - head + torch.as_tensor(new_head, dtype=act.dtype)
-    return act
-
-
-def act_ltc(attns, mlps, bias_heads, target_heads, model, tokenizer, dataset, accept_no=0):
-    """完整 LTC：先 MA 抑制虚假头，再对目标头做 KI。"""
-    act = act_baseline(attns, mlps).clone()
-    for l, h in bias_heads:
-        head = attns[:, l, h]
-        act = act - head + head.mean(0, keepdim=True)
-    for l, h in target_heads:
-        head = attns[:, l, h]
-        new_head = rs_ortho(head.numpy(), model, tokenizer, dataset,
-                            mode="accept", accept_no=accept_no)
-        act = act - head + torch.as_tensor(new_head, dtype=act.dtype)
-    return act
-
-
-def evaluate(act, classifier, labels, grp_labels, grp_counts, tag):
-    """调用官方 get_group_perf，返回 WG / Avg / 四组。"""
-    gp = get_group_perf(
-        act, None, classifier, labels, grp_labels, grp_counts,
-        type_=tag, print_grp=False, print_=False,
-    )
-    groups = {GROUP_NAMES[g]: float(gp.get(g, 0.0)) for g in range(4)}
-    wg = min(groups.values())
-    return {"wg": wg, "avg": float(gp["avg"]), **groups}
 
 
 def main():
@@ -231,9 +175,10 @@ def main():
     def add(method, act=None, k_suppress=0, bias_heads=None, target_heads=None, m_override=None):
         bias_heads = bias_heads or []
         target_heads = target_heads or []
-        m = m_override if m_override is not None else evaluate(
-            act, classifier, labels, grp_labels, grp_counts, method
-        )
+        m = m_override
+        if m is None:
+            wg, avg, groups = evaluate(act, classifier, labels, grp_labels, grp_counts, method)
+            m = {"wg": wg, "avg": avg, **groups}
         row = {
             "run_id": run_id, "weight": args.pretrained, "prompt": "A photo of a {class}",
             "select_split": args.select_split, "eval_split": args.eval_split,
@@ -252,17 +197,22 @@ def main():
         return row
 
     # Baseline
-    add("Baseline", act_baseline(attns, mlps), 0, [], [])
+    baseline = act_baseline(attns, mlps)
+
+    def intervene(bias_heads, targets):
+        ma = act_ma(baseline, attns, bias_heads)
+        replacements = ki_replacements(attns, targets, model, tokenizer, args.dataset, args.accept_no)
+        return apply_ki(ma, attns, replacements)
+
+    add("Baseline", baseline, 0, [], [])
 
     # 动态选头
     if dyn_bias is not None:
         k = len(dyn_bias)
-        add("MA-dynamic", act_ma(attns, mlps, dyn_bias), k, dyn_bias, [])
-        add("LTC-dynamic", act_ltc(attns, mlps, dyn_bias, dyn_target, model, tokenizer,
-                                   args.dataset, accept_no=args.accept_no),
+        add("MA-dynamic", act_ma(baseline, attns, dyn_bias), k, dyn_bias, [])
+        add("LTC-dynamic", intervene(dyn_bias, dyn_target),
             k, dyn_bias, dyn_target)
-        add("KI-only-dynamic", act_ki(attns, mlps, dyn_target, model, tokenizer,
-                                      args.dataset, accept_no=args.accept_no),
+        add("KI-only-dynamic", intervene([], dyn_target),
             0, [], dyn_target)
         # 随机对照：同 k、同操作，只换随机种子（≥3 seeds，W04 口径）
         all_heads = [(l, h) for l in range(attns.shape[1]) for h in range(attns.shape[2])]
@@ -270,43 +220,30 @@ def main():
         rand_rows = []
         for rs in [int(s) for s in args.random_seeds.split(",") if s.strip()]:
             rand_heads = random.Random(rs).sample(pool, k)
-            rand_rows.append(add(f"Random-MA-seed{rs}", act_ma(attns, mlps, rand_heads), k, rand_heads, []))
+            rand_rows.append(add(f"Random-MA-seed{rs}", act_ma(baseline, attns, rand_heads), k, rand_heads, []))
         mean_m = {
             "wg": float(np.mean([r["worst_group_acc"] for r in rand_rows])),
             "avg": float(np.mean([r["avg_acc"] for r in rand_rows])),
         }
-        for g in GROUP_NAMES.values():
+        for g in GROUP_NAMES:
             mean_m[g] = float(np.mean([r[g] for r in rand_rows]))
         add(f"Random-MA-mean{len(rand_rows)}seeds", k_suppress=k, m_override=mean_m)
 
     # 论文硬编码头
     if pap_bias is not None:
-        add("MA-paper", act_ma(attns, mlps, pap_bias), len(pap_bias), pap_bias, [])
-        add("LTC-paper", act_ltc(attns, mlps, pap_bias, pap_target, model, tokenizer,
-                                 args.dataset, accept_no=args.accept_no),
+        add("MA-paper", act_ma(baseline, attns, pap_bias), len(pap_bias), pap_bias, [])
+        add("LTC-paper", intervene(pap_bias, pap_target),
             len(pap_bias), pap_bias, pap_target)
         # 第 1 步 KI 扫描选出的推荐配置：val 选出的 P_S + 论文 Z_Y
         if dyn_bias is not None:
             add("LTC-dynbias+paperZ",
-                act_ltc(attns, mlps, dyn_bias, pap_target, model, tokenizer,
-                        args.dataset, accept_no=args.accept_no),
+                intervene(dyn_bias, pap_target),
                 len(dyn_bias), dyn_bias, pap_target)
 
     # 落 CSV（追加；已有相同 run_id 行则覆盖）
     csv_path = Path(args.out_csv)
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    old = []
-    if csv_path.exists():
-        with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
-            old = [r for r in csv.DictReader(f) if r.get("run_id") != run_id]
-    fieldnames = list(rows[0].keys())
-    with open(csv_path, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fieldnames)
-        w.writeheader()
-        for r in old:
-            w.writerow({k: r.get(k, "") for k in fieldnames})
-        for r in rows:
-            w.writerow(r)
+    upsert_csv(csv_path, rows, encoding="utf-8-sig")
     log(f"csv -> {csv_path} ({len(rows)} rows)")
     log.close()
 

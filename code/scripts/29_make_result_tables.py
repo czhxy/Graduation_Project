@@ -31,13 +31,15 @@
     - test 只评一次，不在这里重跑任何实验，只读 CSV。
 """
 import argparse
-import csv
+import sys
 import json
 import statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CSV_DIR = ROOT / "code" / "results" / "csv"
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
+
 OUT_DIR = ROOT / "paper" / "03_图表" / "tables"
 
 # 四组列名 → 论文表头顺序：水鸟·水面 / 水鸟·陆地 / 陆鸟·陆地 / 陆鸟·水面
@@ -87,11 +89,6 @@ def fmt_pm(vals, digits=2, scale=100.0, sample=True):
     return f"{mean * scale:.{digits}f}±{sd * scale:.{digits}f}"
 
 
-def read_csv(name):
-    with open(CSV_DIR / name, newline="", encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
-
-
 def heads_str(raw):
     """'[[11, 6], [10, 10], [4, 2]]' -> 'L11H6 / L10H10 / L4H2'
 
@@ -133,8 +130,8 @@ def write_table(stem, title, header, rows, note):
 
 
 # ---------------------------------------------------------------- LAION 主表
-def build_laion_main():
-    """方案B：全组统一 MA+KI，k=3。union 为主方法，LTC 为对照。"""
+def laion_rows(mode):
+    suffix = " + KI" if mode == "MA+KI" else ""
     rows_out = []
     for split in ("val", "test"):
         rows = read_csv(f"shortcut_sets_{split}_laion_maki.csv")
@@ -143,19 +140,25 @@ def build_laion_main():
         rows_out.append(
             [f"baseline·{split}", "—", pct(base["overall"]), pct(base["wga"])]
             + [pct(base[c]) for c, _ in GROUP_COLS])
-        for method in ("MA+KI-water", "MA+KI-land", "MA+KI-union", "MA+KI-ltc"):
+        for arm in ("water", "land", "union", "ltc"):
+            method = f"{mode}-{arm}"
             r = by[method]
             rows_out.append(
                 [f"{METHOD_CN[method]}·{split}", heads_str(r["bias_heads"]),
                  pct(r["overall"]), pct(r["wga"])]
                 + [pct(r[c]) for c, _ in GROUP_COLS])
-        rands = [by[f"MA+KI-random_seed{i}"] for i in range(3)]
+        rands = [by[f"{mode}-random_seed{i}"] for i in range(3)]
         rows_out.append(
-            [f"随机 top-3 + KI·{split}（3 seeds）", "—",
+            [f"随机 top-3{suffix}·{split}（3 seeds）", "—",
              fmt_pm([float(r["overall"]) for r in rands]),
              fmt_pm([float(r["wga"]) for r in rands])]
             + [fmt_pm([float(r[c]) for r in rands]) for c, _ in GROUP_COLS])
 
+    return rows_out
+
+
+def build_laion_main():
+    rows_out = laion_rows("MA+KI")
     write_table(
         "table_main_results",
         "LAION 主表：并集 union vs LTC（同 k=3，MA+KI 方案B）",
@@ -170,28 +173,7 @@ def build_laion_main():
 
 
 def build_laion_ma_only():
-    """MA-only 参考表：同 k=3、同头集合，但不加 KI。"""
-    rows_out = []
-    for split in ("val", "test"):
-        rows = read_csv(f"shortcut_sets_{split}_laion_maki.csv")
-        by = {r["method"]: r for r in rows}
-        base = by["baseline"]
-        rows_out.append(
-            [f"baseline·{split}", "—", pct(base["overall"]), pct(base["wga"])]
-            + [pct(base[c]) for c, _ in GROUP_COLS])
-        for method in ("MA-water", "MA-land", "MA-union", "MA-ltc"):
-            r = by[method]
-            rows_out.append(
-                [f"{METHOD_CN[method]}·{split}", heads_str(r["bias_heads"]),
-                 pct(r["overall"]), pct(r["wga"])]
-                + [pct(r[c]) for c, _ in GROUP_COLS])
-        rands = [by[f"MA-random_seed{i}"] for i in range(3)]
-        rows_out.append(
-            [f"随机 top-3·{split}（3 seeds）", "—",
-             fmt_pm([float(r["overall"]) for r in rands]),
-             fmt_pm([float(r["wga"]) for r in rands])]
-            + [fmt_pm([float(r[c]) for r in rands]) for c, _ in GROUP_COLS])
-
+    rows_out = laion_rows("MA")
     write_table(
         "table_main_results_ma_only",
         "LAION 参考表：MA-only（同 k=3，不含 KI）",
@@ -300,15 +282,9 @@ def build_laion_bg():
     methods = ["baseline", "water", "land", "union", "ltc"]
     out = []
     for split in ("val", "test"):
+        by = {(r["method"], r["set_name"].split()[0]): r for r in rows if r["split"] == split}
         for method in methods:
-            sel = [r for r in rows if r["split"] == split and r["method"] == method]
-            if not sel:
-                continue
-            by_set = {r["set_name"]: r for r in sel}
-            b1 = next((v for k, v in by_set.items() if k.startswith("B1")), None)
-            b2 = next((v for k, v in by_set.items() if k.startswith("B2")), None)
-            if not b1 or not b2:
-                continue
+            b1, b2 = by[method, "B1"], by[method, "B2"]
             label = {"baseline": "baseline（无干预）",
                      "water": "水面 top-3", "land": "陆地 top-3",
                      "union": "并集 union（主方法）",
@@ -318,20 +294,17 @@ def build_laion_bg():
                 pct(b1["bg_acc"]), pct(b1["acc_water_bg"]), pct(b1["acc_land_bg"]),
                 pct(b2["bg_acc"]), pct(b2["acc_water_bg"]), pct(b2["acc_land_bg"]),
             ])
-        rw = [r for r in rows if r["split"] == split
-              and r["method"].startswith("random_seed") and r["set_name"].startswith("B1")]
-        rl = [r for r in rows if r["split"] == split
-              and r["method"].startswith("random_seed") and r["set_name"].startswith("B2")]
-        if rw and rl:
-            out.append([
-                f"随机 top-3·{split}（3 seeds）",
-                fmt_pm([float(r["bg_acc"]) for r in rw]),
-                fmt_pm([float(r["acc_water_bg"]) for r in rw]),
-                fmt_pm([float(r["acc_land_bg"]) for r in rw]),
-                fmt_pm([float(r["bg_acc"]) for r in rl]),
-                fmt_pm([float(r["acc_water_bg"]) for r in rl]),
-                fmt_pm([float(r["acc_land_bg"]) for r in rl]),
-            ])
+        rw = [by[f"random_seed{i}", "B1"] for i in range(3)]
+        rl = [by[f"random_seed{i}", "B2"] for i in range(3)]
+        out.append([
+            f"随机 top-3·{split}（3 seeds）",
+            fmt_pm([float(r["bg_acc"]) for r in rw]),
+            fmt_pm([float(r["acc_water_bg"]) for r in rw]),
+            fmt_pm([float(r["acc_land_bg"]) for r in rw]),
+            fmt_pm([float(r["bg_acc"]) for r in rl]),
+            fmt_pm([float(r["acc_water_bg"]) for r in rl]),
+            fmt_pm([float(r["acc_land_bg"]) for r in rl]),
+        ])
     write_table(
         "table_bg_probe",
         "LAION 背景识别复评（B1 原图 / B2 去前景，前向 mean ablation）",
@@ -340,7 +313,7 @@ def build_laion_bg():
         out,
         "来源：`bg_probe_intervene_laion.csv`。B1=原图，B2=去前景背景图；"
         "**前向 hook mean ablation 的补充诊断，不是 PRS 主表口径**。"
-        "B3 独立场景需导师提供数据，未纳入本表。")
+        "仅统计 2026-12-08 统一提示词后的批次，随机组使用种子 0、1、2。B3 独立场景另见 `b3_independent_scenes_laion.csv`。")
 
 
 # ---------------------------------------------------------------- OpenAI 对照表

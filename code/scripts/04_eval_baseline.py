@@ -34,7 +34,6 @@ import argparse
 import csv
 import json
 import os
-import re
 import sys
 import time
 import unicodedata
@@ -46,30 +45,22 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parents[2]            # 项目根目录（code/scripts/ 往上两级）
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import upsert_csv
+from src.runtime import RunLog, read_config
+from src.data.waterbirds import GROUP_NAMES, GROUP_OF, SPLIT_IDS
+from src.eval.zeroshot import compute_metrics
+from src.eval.clip_model import load_frozen_clip
+
 DEFAULT_CONFIG = ROOT / "code" / "configs" / "base.yaml"
 
-# ★ 四组顺序固定，与 base.yaml eval.groups 完全一致；顺序一变所有表格对不上
-GROUP_NAMES = [
-    "waterbird_on_water",   # 0：水鸟-水面（多数组）
-    "waterbird_on_land",    # 1：水鸟-陆地（少数组，陆地捷径负组）
-    "landbird_on_land",     # 2：陆鸟-陆地（多数组）
-    "landbird_on_water",    # 3：陆鸟-水面（少数组，水面捷径负组）
-]
-# (y, place) → 组别编号；y=1 是水鸟，place=1 是水面
-GROUP_OF = {(1, 1): 0, (1, 0): 1, (0, 0): 2, (0, 1): 3}
 
-# 之前实测记录：全 val 1199 张零样本准确率 79.3%（见 进度.md §2.1、smoke_clip 日志）
+# 之前实测记录：全 val 1199 张零样本准确率 79.3%（见 smoke_clip 日志）
 EXPECTED_OVERALL = 0.793
 # 之前实测的四组样本数（val），用于核对 metadata 有没有被改动
 EXPECTED_VAL_COUNTS = [133, 133, 467, 466]
 
-lines = []      # 日志缓冲：结束时整体写入 txt
-
-
-def log(msg=""):
-    """同时打印到控制台并记入日志缓冲。"""
-    print(msg)
-    lines.append(str(msg))
+log = RunLog()
 
 
 def pad(s, width):
@@ -79,33 +70,6 @@ def pad(s, width):
 
 
 # =============================================================================
-# 配置读取：只取本脚本需要的字段（沿用 03_smoke_clip.py 的正则方式，不引 pyyaml）
-# =============================================================================
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent          # yaml 里相对路径以 configs/ 为基准
-    cfg = {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
-        "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
-        "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-    }
-    cfg["class_names"] = [s.strip() for s in cfg["class_names"].split(",") if s.strip()]
-    return cfg
-
-
 def build_fingerprint(cfg, split, limit):
     """运行指纹：断点文件只有在指纹完全一致时才允许续跑，防止"续错实验"。"""
     weight = cfg["weights_dir"] / "ViT-B-16.pt"
@@ -140,7 +104,7 @@ def load_checkpoint(part_path, meta_path, fingerprint):
     没有断点 → 返回 (None, {})；
     指纹不一致 → 直接报错，提示用 --fresh，绝不混用两份实验的预测。
     """
-    if not part_path.exists() or part_path.stat().st_size == 0:
+    if part_path is None or not part_path.exists() or part_path.stat().st_size == 0:
         return None, {}
     if not meta_path.exists():
         raise SystemExit(f"发现断点 {part_path.name} 但没有元数据 {meta_path.name}，"
@@ -172,46 +136,6 @@ def append_rows(part_path, rows, need_header):
 
 
 # =============================================================================
-# 指标计算
-# =============================================================================
-def compute_metrics(rows):
-    """overall 准确率 + 四组准确率 + WGA（四组最小值）。rows 为逐样本 dict 列表。"""
-    group_total = [0] * 4
-    group_correct = [0] * 4
-    total = correct = 0
-    for r in rows:
-        g = int(r["group"])
-        group_total[g] += 1
-        ok = int(r["correct"])
-        group_correct[g] += ok
-        total += 1
-        correct += ok
-    group_acc = [c / t if t else float("nan") for c, t in zip(group_correct, group_total)]
-    present = [a for a, t in zip(group_acc, group_total) if t > 0]
-    return {
-        "n_total": total,
-        "n_correct": correct,
-        "overall_acc": correct / total if total else float("nan"),
-        "group_total": group_total,
-        "group_acc": group_acc,
-        "wga": min(present) if present else float("nan"),
-    }
-
-
-def upsert_summary(summary_path, row):
-    """baseline_val.csv 按 run_id 去重：同一 run_id 重跑时替换旧行，其余行保留。"""
-    rows = []
-    if summary_path.exists():
-        with open(summary_path, newline="", encoding="utf-8") as f:
-            rows = [r for r in csv.DictReader(f) if r.get("run_id") != row["run_id"]]
-    rows.append(row)
-    with open(summary_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(row.keys()))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-# =============================================================================
 # 主流程
 # =============================================================================
 def main():
@@ -227,7 +151,7 @@ def main():
 
     t_all = time.time()
     cfg = read_config(args.config)
-    split_id = {"train": "0", "val": "1", "test": "2"}[args.split]
+    split_id = str(SPLIT_IDS[args.split])
     batch_size = args.batch_size or cfg["batch_size"]
     limit = args.limit
 
@@ -254,7 +178,6 @@ def main():
     # ---------- 1. 设备与随机种子 ----------
     import torch
     import open_clip
-    from open_clip.transform import image_transform
 
     torch.manual_seed(cfg["seed"])
     use_cuda = torch.cuda.is_available() and cfg["device"] in ("auto", "cuda")
@@ -292,21 +215,9 @@ def main():
     weight_file = cfg["weights_dir"] / "ViT-B-16.pt"
     log(f"[3] 权重：{weight_file}（{weight_file.stat().st_size:,} bytes，本地命中不重下）")
     t0 = time.time()
-    model = open_clip.load_openai_model(
-        cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-        device=str(device), precision="fp32",
-    )
-    model.eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
+    model, preprocess, tokenizer = load_frozen_clip(cfg, "openai", device)
     assert sum(p.requires_grad for p in model.parameters()) == 0, "冻结失败"
     log(f"    加载 {time.time() - t0:.2f}s | 参数量 {sum(p.numel() for p in model.parameters()) / 1e6:.1f} M | 可训练参数 0 ✅")
-
-    preprocess = image_transform(
-        cfg["image_size"], is_train=False,
-        mean=open_clip.OPENAI_DATASET_MEAN, std=open_clip.OPENAI_DATASET_STD,
-    )
-    tokenizer = open_clip.get_tokenizer(cfg["model_name"])
 
     # ---------- 4. 文本向量（两类 prompt） ----------
     prompts = [cfg["prompt_template"].format(**{"class": c}) for c in cfg["class_names"]]
@@ -393,7 +304,7 @@ def main():
     # ---------- 7. 汇总：整体 + 四组 + WGA ----------
     if part_path is not None:
         with open(part_path, newline="", encoding="utf-8") as f:
-            pred_rows = [{k: v for k, v in r.items()} for r in csv.DictReader(f)]
+            pred_rows = list(csv.DictReader(f))
     else:
         pred_rows = mem_rows
     pred_rows.sort(key=lambda r: int(r["img_id"]))                 # 输出按 img_id 排序，便于人工核对
@@ -406,15 +317,16 @@ def main():
     log(f"    overall_acc = {m['n_correct']}/{m['n_total']} = {m['overall_acc']:.4f}")
     log("    " + pad("组别", 24) + f"{'样本数':>6s}{'正确':>6s}{'准确率':>10s}")
     log("    " + "-" * 48)
-    for name, t, a in zip(GROUP_NAMES, m["group_total"], m["group_acc"]):
+    for name, t, a in zip(GROUP_NAMES, m["group_n"], m["group_acc"]):
         if t == 0:                                   # 该 split 没有这一组（例如 --limit 截断）时显示占位
             log("    " + pad(name, 24) + f"{t:>6d}{'-':>6s}{'—':>10s}")
         else:
             log("    " + pad(name, 24) + f"{t:>6d}{int(round(a * t)):>6d}{a:>10.4f}")
     log(f"    WGA（四组最小值）= {m['wga']:.4f}")
-    log(f"    与之前记录的 {EXPECTED_OVERALL:.1%} 对照："
-        + ("✅ 一致（差 ≤1pp）" if abs(m["overall_acc"] - EXPECTED_OVERALL) <= 0.01
-           else f"⚠ 相差 {m['overall_acc'] - EXPECTED_OVERALL:+.1%}，先查 prompt/类别顺序/预处理"))
+    if args.split == "val" and not limit and cfg["prompt_template"] == "a photo of a {class}.":
+        log(f"    与之前记录的 {EXPECTED_OVERALL:.1%} 对照："
+            + ("✅ 一致（差 ≤1pp）" if abs(m["overall_acc"] - EXPECTED_OVERALL) <= 0.01
+               else f"⚠ 相差 {m['overall_acc'] - EXPECTED_OVERALL:+.1%}，先查 prompt/类别顺序/预处理"))
 
     # ---------- 8. 落盘 ----------
     if not limit:                                                  # 冒烟运行不写正式汇总表
@@ -422,7 +334,7 @@ def main():
             writer = csv.DictWriter(f, fieldnames=PRED_COLUMNS)
             writer.writeheader()
             writer.writerows(pred_rows)
-        upsert_summary(summary_path, {
+        upsert_csv(summary_path, [{
             "run_id": run_id,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "split": args.split,
@@ -438,7 +350,7 @@ def main():
             "prompt_template": cfg["prompt_template"],
             "batch_size": batch_size,
             "elapsed_s": f"{elapsed:.1f}",
-        })
+        }])
         log(f"[8] 逐样本预测 → {pred_path.relative_to(ROOT)}")
         log(f"    汇总指标   → {summary_path.relative_to(ROOT)}（run_id={run_id}）")
         part_path.unlink(missing_ok=True)         # 完整跑完才删除断点
@@ -447,7 +359,7 @@ def main():
         log("[8] 冒烟运行（--limit）：保留断点，不写 predictions/baseline 正式表")
 
     log(f"    总耗时 {elapsed:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -64,8 +64,10 @@ swap:
   max_mask_ratio: 0.60
 
 # ★ 背景识别探针（三口径）
+#   2026-12-08 起统一为「大写 A、无句号」，与类别分类 prompt 风格一致；
+#   旧口径 "a photo of water." / "a photo of land." 的结果标注作废（仅留历史）。
 background_probe:
-  prompts: {water: "a photo of water.", land: "a photo of land."}
+  prompts: {water: "A photo of water", land: "A photo of land"}
   sets: [original, foreground_removed, independent_scene]
   independent_scene_dir: ../../data/raw/independent_scenes  # 待导师确认来源
 

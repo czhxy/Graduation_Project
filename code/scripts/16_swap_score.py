@@ -22,7 +22,6 @@
 """
 import argparse
 import csv
-import re
 import sys
 import time
 from datetime import datetime
@@ -30,12 +29,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog, read_config
+from src.eval.clip_model import load_frozen_clip
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from src.eval.zeroshot import (  # noqa: E402
-    DEFAULT_CLASS_NAMES, build_text_embeddings, score_image_paths,
+    build_text_embeddings, score_image_paths,
 )
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
@@ -46,33 +47,7 @@ CSV_DIR = ROOT / "code" / "results" / "csv"
 BG_CLASS = {"to_water": 1, "to_land": 0}
 GROUP_Y = {0: 1, 1: 1, 2: 0, 3: 0}          # 组编号 → 真实类别
 
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    return {
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
-        "class_names": [s.strip() for s in
-                        find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird").split(",")],
-        "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-    }
+log = RunLog()
 
 
 def load_qc(split):
@@ -113,31 +88,14 @@ def main():
     log(f"[0] run_id = {run_id}")
 
     import torch
-    import open_clip
-    from open_clip.transform import image_transform
 
     torch.manual_seed(cfg["seed"])
     device = torch.device("cuda" if (torch.cuda.is_available() and cfg["device"] in ("auto", "cuda"))
                           else "cpu")
-    if args.pretrained == "openai":
-        model = open_clip.load_openai_model(
-            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-            device=str(device), precision="fp32")
-    else:
-        # LAION 权重走 HuggingFace 默认缓存，避免重新联网下载到 data/weights。
-        model, _, _ = open_clip.create_model_and_transforms(
-            cfg["model_name"], pretrained=args.pretrained,
-            device=str(device), precision="fp32")
-    model.eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
-    tokenizer = open_clip.get_tokenizer(cfg["model_name"])
+    model, transform, tokenizer = load_frozen_clip(cfg, args.pretrained, device)
     text_embed, prompts = build_text_embeddings(
         model, tokenizer, class_names=cfg["class_names"],
         template=cfg["prompt_template"], device=device)
-    transform = image_transform(224, is_train=False,
-                                mean=open_clip.OPENAI_DATASET_MEAN,
-                                std=open_clip.OPENAI_DATASET_STD)
     log(f"[1] 模型 {cfg['model_name']} | pretrained={args.pretrained} | 提示：{prompts} | 设备 {device}")
 
     summary_rows, detail_rows = [], []
@@ -248,7 +206,7 @@ def main():
     log_path = cfg["logs_dir"] / f"swap_score_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"\n总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

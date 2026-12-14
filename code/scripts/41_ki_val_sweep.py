@@ -35,58 +35,19 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import torch
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.eval.maki import GROUP_NAMES, act_baseline, act_ma, apply_ki, evaluate, ki_replacements
+
 LTC_DIR = ROOT / "third_party" / "CLIP_LTC"
 sys.path.insert(0, str(LTC_DIR))
 
 from utils.factory import create_model_and_transforms, get_tokenizer  # noqa: E402
-from utils.roboshot import rs_ortho, z_accept  # noqa: E402
-from main_bg import load_bg_ds, get_group_perf  # noqa: E402
+from utils.roboshot import z_accept  # noqa: E402
+from main_bg import load_bg_ds  # noqa: E402
 
-GROUP_NAMES = {
-    0: "landbird_on_land",
-    1: "landbird_on_water",
-    2: "waterbird_on_land",
-    3: "waterbird_on_water",
-}
 PROJECT_ORDER = [3, 2, 0, 1]
-
-
-def act_baseline(attns, mlps):
-    return attns.sum(dim=(1, 2)) + mlps.sum(dim=1)
-
-
-def act_ma(attns, mlps, heads):
-    """等价官方 ablate(...,'mean') 后求和，但只对选中头做增量替换。"""
-    act = act_baseline(attns, mlps).clone()
-    for l, h in heads:
-        head = attns[:, l, h]
-        act = act - head + head.mean(0, keepdim=True)
-    return act
-
-
-def act_ltc_from_ma(ma_act, attns, target_heads, model, tokenizer, dataset, accept_no):
-    """在已做 MA 的总量上，继续对 target 头做 KI。"""
-    act = ma_act.clone()
-    for l, h in target_heads:
-        head = attns[:, l, h]
-        new_head = rs_ortho(
-            head.numpy(), model, tokenizer, dataset,
-            mode="accept", accept_no=accept_no,
-        )
-        act = act - head + torch.as_tensor(new_head, dtype=act.dtype)
-    return act
-
-
-def evaluate(act, classifier, labels, grp_labels, grp_counts):
-    gp = get_group_perf(
-        act, None, classifier, labels, grp_labels, grp_counts,
-        type_="sweep", print_grp=False, print_=False,
-    )
-    groups = {GROUP_NAMES[g]: float(gp.get(g, 0.0)) for g in range(4)}
-    return min(groups.values()), float(gp["avg"]), groups
 
 
 def load_heads(path, key):
@@ -163,10 +124,11 @@ def main():
     log(f"accept_no = 0..{n_accept-1}")
 
     # 先算每个 bias set 的 MA 基线
+    baseline = act_baseline(attns, mlps)
     ma_metrics = {}
     ma_acts = {}
     for bname, bheads in bias_sets.items():
-        ma_act = act_ma(attns, mlps, bheads)
+        ma_act = act_ma(baseline, attns, bheads)
         ma_acts[bname] = ma_act
         wg, avg, groups = evaluate(ma_act, classifier, labels, grp_labels, grp_counts)
         ma_metrics[bname] = (wg, avg, groups)
@@ -179,9 +141,8 @@ def main():
         for tname, theads in all_targets.items():
             deltas = []
             for acc in range(n_accept):
-                act = act_ltc_from_ma(
-                    ma_acts[bname], attns, theads, model, tokenizer, args.dataset, acc
-                )
+                cache = ki_replacements(attns, theads, model, tokenizer, args.dataset, acc)
+                act = apply_ki(ma_acts[bname], attns, cache)
                 wg, avg, groups = evaluate(act, classifier, labels, grp_labels, grp_counts)
                 delta_wg = wg - ma_wg
                 deltas.append(delta_wg)

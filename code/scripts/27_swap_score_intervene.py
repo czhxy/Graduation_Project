@@ -21,20 +21,19 @@
 
 【对照与验证】
     - baseline 行必须与 `swap_score.csv` 的 val 行一致（复评链路正确性检查）；
-    - 组集合：water / land / union / LTC / random（k=2，与已冻结方案一致）；
-    - 注意 k=2 时 union 与 LTC 是同一集合 {L11H3, L11H9}，结果会相同。
+    - 组集合：water / land / union / LTC / random（OpenAI 默认 k=2，LAION 主线 k=3）；
+    - OpenAI 参照 k=2 时 union 与 LTC 是同一集合 {L11H3, L11H9}，结果会相同。
 
 【输出】
     code/results/csv/swap_score_intervene.csv
     code/results/figures/w12/swap_score_intervene.png
     code/results/logs/swap_score_intervene_<run_id>.txt
 
-【纪律】换景样本只用于评测；只评 val；test 需 --allow-test 且只评一次。
+【纪律】换景样本只用于评测；默认评 val；test 需 --allow-test 且只评一次。
 """
 import argparse
 import csv
 import random
-import re
 import sys
 import time
 from datetime import datetime
@@ -42,6 +41,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.results import upsert_csv
+from src.runtime import RunLog, read_config
+from src.eval.clip_model import load_frozen_clip
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -56,49 +58,9 @@ CONFIG = ROOT / "code" / "configs" / "base.yaml"
 QC_CSV = ROOT / "code" / "results" / "csv" / "swap_qc.csv"
 CSV_DIR = ROOT / "code" / "results" / "csv"
 BG_CLASS = {"to_water": 1, "to_land": 0}       # 背景一致类别
-LTC_HEADS_BY_WEIGHT = {
-    "laion": [(10, 10), (11, 3), (11, 6)],   # 论文主线：官方 pred_biased_cls_heads
-    "openai": [(11, 3), (11, 9), (9, 6)],   # 参照：OpenAI 动态选头
-}
-ALL_HEADS = [(l, h) for l in range(12) for h in range(12)]
 
 
-def resolve_ltc_heads(pretrained, override):
-    if override:
-        return [tuple(int(x) for x in s.split(","))
-                for s in override.split(";") if s.strip()]
-    return LTC_HEADS_BY_WEIGHT["laion" if "laion" in (pretrained or "").lower() else "openai"]
-
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    cfg = {
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "figures_dir": (base / find(r"^\s*figures_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
-        "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
-        "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-    }
-    cfg["class_names"] = [s.strip() for s in cfg["class_names"].split(",") if s.strip()]
-    return cfg
+log = RunLog()
 
 
 def load_qc(split):
@@ -108,12 +70,6 @@ def load_qc(split):
     if not rows:
         raise SystemExit(f"swap_qc.csv 里没有 split={split} 且 pass=1 的记录")
     return rows
-
-
-def load_top(csv_path, k=2):
-    rows = list(csv.DictReader(open(csv_path, encoding="utf-8")))
-    rows.sort(key=lambda r: int(r["rank"]))
-    return [(int(r["layer"]), int(r["head"])) for r in rows[:k]]
 
 
 def score_direction(rows, orig_paths, swap_paths, model, text_embed, transform, device, bs):
@@ -153,7 +109,7 @@ def score_direction(rows, orig_paths, swap_paths, model, text_embed, transform, 
     }
 
 
-def plot(rows, out_png):
+def plot(rows, out_png, source):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -163,10 +119,9 @@ def plot(rows, out_png):
         "font.sans-serif": ["Microsoft YaHei", "SimHei", "DejaVu Sans"],
         "axes.unicode_minus": False,
     })
-    methods = []
-    for r in rows:
-        if r["method"] not in methods:
-            methods.append(r["method"])
+    methods = list(dict.fromkeys(r["method"] for r in rows))
+    split = rows[0]["split"]
+    k = max(int(r["k"]) for r in rows)
     colors = {"baseline": "#9ca3af", "water": "#e07b39", "land": "#7b5ea7",
               "union": "#c0392b", "ltc": "#2f5597",
               "random_seed0": "#6b7280", "random_seed1": "#6b7280",
@@ -198,10 +153,8 @@ def plot(rows, out_png):
             else:
                 ax.set_ylabel("翻转率", fontsize=9)
             ax.set_ylim(0, max(vals) * 1.25 if max(vals) > 0 else 1)
-    fig.suptitle("W12：6 组干预的换景分数复评（val，k=2）", fontsize=13)
-    fig.text(0.01, 0.01,
-             "k=2 时 union 与 LTC 为同一集合 {L11H3,L11H9}；随机组为 3 个种子。"
-             "来源：swap_score_intervene.csv",
+    fig.suptitle(f"换景分数复评（{split}，k={k}）", fontsize=13)
+    fig.text(0.01, 0.01, f"同前景换景仅用于评测。数据来源 {source}",
              fontsize=7, color="0.35", va="bottom")
     fig.tight_layout(rect=(0, 0.03, 1, 0.95))
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -233,7 +186,6 @@ def main():
     if args.prompt_template:
         cfg["prompt_template"] = args.prompt_template
     suffix = f"_{args.tag}" if args.tag else ""
-    ltc_heads = resolve_ltc_heads(args.pretrained, args.ltc_heads)
     run_id = (f"{datetime.now():%Y%m%d}_swap_intervene_{args.split}"
               f"_k{args.k}_seed{cfg['seed']}{suffix}")
 
@@ -244,32 +196,16 @@ def main():
     log("    公式：Δ = mean[margin_y(原图) − margin_y(换景图)]；"
         "翻转率 = 换景后判成背景一致类别的比例")
 
-    import open_clip
-    from open_clip.transform import image_transform
 
     torch.manual_seed(cfg["seed"])
     random.seed(cfg["seed"])
     use_cuda = torch.cuda.is_available() and cfg["device"] in ("auto", "cuda")
     device = torch.device("cuda" if use_cuda else "cpu")
-    if args.pretrained == "openai":
-        model = open_clip.load_openai_model(
-            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-            device=str(device), precision="fp32")
-    else:
-        model, _, _ = open_clip.create_model_and_transforms(
-            cfg["model_name"], pretrained=args.pretrained,
-            device=str(device), precision="fp32")
-    model.eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
+    model, transform, tokenizer = load_frozen_clip(cfg, args.pretrained, device)
 
-    tokenizer = open_clip.get_tokenizer(cfg["model_name"])
     text_embed, prompts = build_text_embeddings(
         model, tokenizer, class_names=cfg["class_names"],
         template=cfg["prompt_template"], device=device)
-    transform = image_transform(224, is_train=False,
-                                mean=open_clip.OPENAI_DATASET_MEAN,
-                                std=open_clip.OPENAI_DATASET_STD)
     log(f"[1] 模型 {cfg['model_name']} | 提示：{prompts} | 设备 {device}")
 
     cache = Path(args.head_means).resolve() if args.head_means else (
@@ -282,27 +218,10 @@ def main():
     qc = load_qc(args.split)
     log(f"[3] 换景样本：{len(qc)} 条（pass=1）")
 
-    water = load_top(CSV_DIR / f"head_scores_bg_water{suffix}.csv", args.k)
-    land = load_top(CSV_DIR / f"head_scores_bg_land{suffix}.csv", args.k)
-    union = []
-    for i in range(args.k):
-        for lst in (water, land):
-            if i < len(lst) and lst[i] not in union:
-                union.append(lst[i])
-    union = union[:args.k]
-    ltc = ltc_heads[:args.k]
+    from src.intervene.select_heads import probe_groups
 
-    groups = {
-        "baseline": [],
-        "water": water,
-        "land": land,
-        "union": union,
-        "ltc": ltc,
-    }
-    pool = [h for h in ALL_HEADS if h not in set(water + land)]
-    for seed in args.random_seeds:
-        rng = random.Random(seed)
-        groups[f"random_seed{seed}"] = rng.sample(pool, args.k)
+    groups = probe_groups(CSV_DIR, suffix, args.pretrained, args.ltc_heads,
+                          args.k, args.random_seeds)
 
     log("[4] 头集合：")
     for name, heads in groups.items():
@@ -363,25 +282,17 @@ def main():
                 f"| Δ差={float(r['delta_margin']) - float(o['delta_margin']):+.2e}")
 
     csv_path = CSV_DIR / f"swap_score_intervene{suffix}.csv"
-    old = []
-    if csv_path.exists():
-        with open(csv_path, newline="", encoding="utf-8") as f:
-            old = [r for r in csv.DictReader(f) if r.get("run_id") != run_id]
-    old.extend(rows_out)
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows_out[0].keys()))
-        w.writeheader()
-        w.writerows(old)
+    upsert_csv(csv_path, rows_out)
     log(f"\n[6] CSV → {csv_path.relative_to(ROOT)}（{len(rows_out)} 行）")
 
     png = cfg["figures_dir"] / "w12" / "swap_score_intervene.png"
-    plot(rows_out, png)
+    plot(rows_out, png, csv_path.name)
     log(f"    图   → {png.relative_to(ROOT)}")
 
     log_path = cfg["logs_dir"] / f"swap_score_intervene_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
     # ---------- 结论 ----------
     log("\n[7] 结论（复评）")

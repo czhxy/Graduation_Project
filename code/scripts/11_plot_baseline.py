@@ -34,7 +34,6 @@ import matplotlib
 matplotlib.use("Agg")                      # 只存图，不弹窗；PyCharm 里也能直接生成文件
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.lines import Line2D
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")

@@ -11,59 +11,19 @@ gen_w04_laion_report.py —— 生成 W04 LAION 版进度报告（docx）
 用法：
   F:\\python\\python.exe tools/gen_w04_laion_report.py
 """
-import csv
 import sys
 from pathlib import Path
 
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
 import docx_kit as K
+from report_style import title, h1 as heading, pct
 
-CSV = ROOT / "code" / "results" / "csv"
 FIG = ROOT / "paper" / "03_图表"
 OUT = ROOT / "report" / "W04_2026-12-01_LAION基线复刻.docx"
-
-
-def read_csv(name):
-    with open(CSV / name, "r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def pct(x):
-    return f"{float(x) * 100:.2f}%"
-
-
-def title(doc, text):
-    """标题：与 W04_进度汇报.docx 一致——22pt、加粗、黑色、居中、段后 8pt。"""
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(text)
-    r.font.size = Pt(22)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(8)
-
-
-def heading(doc, text):
-    """一级标题：17pt、加粗、黑色，段前 14pt / 段后 6pt。"""
-    p = doc.add_paragraph()
-    r = p.add_run(text)
-    r.font.size = Pt(17)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(14)
-    p.paragraph_format.space_after = Pt(6)
-
-
-def fig(doc, path, caption, width):
-    para = doc.add_paragraph()
-    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    para.add_run().add_picture(str(path), width=Cm(width))
-    K.caption(doc, caption)
 
 
 def main():
@@ -91,7 +51,7 @@ def main():
 
     # 2 阅读
     heading(doc, "2、Transformer、ViT 与 CLIP 阅读")
-    fig(doc, ROOT / "paper" / "05_文献" / "01_core" / "figures" / "02_CLIP_ViT_tensor_flow.png",
+    K.figure(doc, ROOT / "paper" / "05_文献" / "01_core" / "figures" / "02_CLIP_ViT_tensor_flow.png",
         "图 1　CLIP ViT-B/16 前向张量流（S25 实际绘制）", width=10.5)
     K.p(doc, "224×224 图像切成 16×16 patch，得到 196 个 patch token，加 1 个 CLS 共 197 个 token、"
              "每个 768 维；经 12 层 block 后取 CLS，线性投影到 512 维。权重切换不改变架构，"
@@ -106,7 +66,7 @@ def main():
 
     # 4 基线
     heading(doc, "4、零样本基线结果")
-    fig(doc, FIG / "fig_w04_laion_baseline.png",
+    K.figure(doc, FIG / "fig_w04_laion_baseline.png",
         "图 2　零样本基线的四组准确率与 WGA（val / test）", width=11.0)
     v, t = base["val"], base["test"]
     K.p(doc, f"基线使用冻结 LAION CLIP 与固定提示 A photo of a {{class}}。val 1,199 张 "
@@ -141,7 +101,7 @@ def main():
                  f"{pct(w['flip_rate'])}、准确率 {pct(w['orig_acc'])}→{pct(w['swap_acc'])}；"
                  f"水鸟→陆地 Δ={float(l['delta_margin']):+.4f}、翻转率 {pct(l['flip_rate'])}、"
                  f"准确率 {pct(l['orig_acc'])}→{pct(l['swap_acc'])}。")
-    fig(doc, FIG / "fig_w04_laion_swap.png", "图 3　同前景换景前后的准确率（每方向 40 张）", width=15.6)
+    K.figure(doc, FIG / "fig_w04_laion_swap.png", "图 3　同前景换景前后的准确率（每方向 40 张）", width=15.6)
     K.p(doc, "两个方向的 Δ 与翻转率接近，说明 LAION 模型对水面、陆地两类背景都敏感。")
 
     # 6 LTC
@@ -162,7 +122,7 @@ def main():
              "总体准确率 val 从 76.81% 升到 80.90%，test 从 75.46% 升到 78.56%。"
              "随机同 k 为 77.04%/56.39%（val）、75.78%/59.61%（test），明显低于 LTC，"
              "说明收益来自定向选头与 KI，而不是随机压头。")
-    fig(doc, FIG / "fig_w04_laion_ltc_ki.png", "图 4　LTC 复现：val/test 的总体准确率与 WGA", width=13.5)
+    K.figure(doc, FIG / "fig_w04_laion_ltc_ki.png", "图 4　LTC 复现：val/test 的总体准确率与 WGA", width=13.5)
 
     K.save(doc, OUT)
     print("OK ->", OUT)

@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -37,12 +38,7 @@ from src.intervene.ablation import _AblatedMHA  # noqa: E402
 
 CSV_DIR = ROOT / "code" / "results" / "csv"
 OUT = ROOT / "code" / "results" / "logs" / "m3_checklist.txt"
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
+log = RunLog()
 
 
 def check(name, ok, detail=""):
@@ -141,7 +137,7 @@ def main():
     log("\n[备注] S62 单头/小组体检（1/3/10 头）因本机系统内存不足（~1.5GB，"
         "加载 CLIP 被系统杀掉）未能在本机运行；脚本 34 已备好，释放内存后运行即可。")
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    OUT.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
     print("m3_checklist ->", OUT)
     sys.exit(0 if all_ok else 1)
 

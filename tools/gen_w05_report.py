@@ -15,98 +15,27 @@
 用法：
     F:\\python\\python.exe tools/gen_w05_report.py
 """
-import csv
 import statistics
 import sys
 from pathlib import Path
 
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "code"))
+
+
 sys.path.insert(0, str(ROOT / "tools"))
 import docx_kit as K
+from report_style import title, h1 as heading, pct, pp
+from w05_data import load_data, rnd_ma, rnd_maki
 
-CSV = ROOT / "code" / "results" / "csv"
 FIG = ROOT / "paper" / "03_图表"
 OUT = ROOT / "report" / "W05_2026-12-05_进度汇报.docx"
 
 
-def read_csv(name):
-    with open(CSV / name, "r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def pct(x):
-    return f"{float(x) * 100:.2f}%"
-
-
-def pp(x):
-    """百分点差值，带正负号。"""
-    return f"{float(x) * 100:+.2f}pp"
-
-
-def title(doc, text):
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(text)
-    r.font.size = Pt(22)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(8)
-
-
-def heading(doc, text):
-    p = doc.add_paragraph()
-    r = p.add_run(text)
-    r.font.size = Pt(17)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(14)
-    p.paragraph_format.space_after = Pt(6)
-
-
-def fig(doc, path, caption, width):
-    para = doc.add_paragraph()
-    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    para.add_run().add_picture(str(path), width=Cm(width))
-    K.caption(doc, caption)
-
-
 def main():
-    # ---------- 读数据 ----------
-    maki = {"val": {}, "test": {}}
-    for split, name in (("val", "shortcut_sets_val_laion_maki.csv"),
-                        ("test", "shortcut_sets_test_laion_maki.csv")):
-        for r in read_csv(name):
-            maki[split][r["method"]] = r
-
-    ma = {"val": {}, "test": {}}
-    for split, name in (("val", "shortcut_sets_val_laion.csv"),
-                        ("test", "shortcut_sets_test_laion.csv")):
-        for r in read_csv(name):
-            if r["k"] == "3":
-                ma[split][r["method"]] = r   # 同 k 的重复行后者覆盖前者
-        ma[split]["baseline"] = maki[split]["baseline"]   # MA-only 文件不含基线行
-
-    swap = {(r["split"], r["method"], r["direction"]): r
-            for r in read_csv("swap_score_intervene_laion.csv")}
-    bg = {(r["split"], r["method"], r["set_name"]): r
-          for r in read_csv("bg_probe_intervene_laion.csv")}
-    b3 = {r["method"]: r for r in read_csv("b3_independent_scenes_laion.csv")}
-
-    def rnd_stats(split):
-        o = [float(maki[split][f"MA+KI-random_seed{s}"]["overall"]) for s in range(3)]
-        w = [float(maki[split][f"MA+KI-random_seed{s}"]["wga"]) for s in range(3)]
-        return (statistics.mean(o), statistics.stdev(o),
-                statistics.mean(w), statistics.stdev(w))
-
-    def ma_rnd_stats(split):
-        o = [float(ma[split][f"random_seed{s}"]["overall"]) for s in range(3)]
-        w = [float(ma[split][f"random_seed{s}"]["wga"]) for s in range(3)]
-        return statistics.mean(o), statistics.mean(w)
-
+    d = load_data(revised=False)
+    b3 = d["b3"]
     # ---------- 文档 ----------
     doc = K.new_doc(header_text="毕业设计进度汇报 · 第 5 周 · 2026-12-05")
     title(doc, "毕业设计进度汇报")
@@ -122,9 +51,9 @@ def main():
              "不能合并成单一的“背景相关头”。抑制实验的 3 个头按背景方向分选取：水面 "
              "L11H6/L10H10/L4H2，陆地 L0H10/L11H6/L0H2，去重后的并集为 "
              "L11H6/L0H10/L10H10（k=3，与 LTC、随机组同 k）。")
-    fig(doc, ROOT / "code" / "results" / "figures" / "w8" / "heatmap_water_laion.png",
+    K.figure(doc, ROOT / "code" / "results" / "figures" / "w8" / "heatmap_water_laion.png",
         "图 1　水面捷径头定位：σ(V_NW − V_NC) 的层×头热力图（LAION，train）", width=10.0)
-    fig(doc, ROOT / "code" / "results" / "figures" / "w9" / "head_overlap_map_laion.png",
+    K.figure(doc, ROOT / "code" / "results" / "figures" / "w9" / "head_overlap_map_laion.png",
         "图 2　两条捷径 top-10 头的交集与并集（LAION，train）", width=10.0)
 
     # ===== 2 MA-only 参考 =====
@@ -139,11 +68,11 @@ def main():
     def rows_ma(split):
         out = []
         for key, label in (("baseline", "Baseline"), ("water", "水面"),
-                           ("land", "陆地"), ("union_alternate", "并集"),
+                           ("land", "陆地"), ("union", "并集"),
                            ("ltc", "LTC")):
-            r = ma[split][key]
+            r = d[f"ma_{split}"][key]
             out.append([split, label, r["k"], pct(r["overall"]), pct(r["wga"])])
-        mo, mw = ma_rnd_stats(split)
+        mo, mw = rnd_ma(d, split)
         out.append([split, "随机（3 种子均值）", "3", f"{mo * 100:.2f}%", f"{mw * 100:.2f}%"])
         return out
 
@@ -170,9 +99,9 @@ def main():
         for key, label in (("baseline", "Baseline"), ("MA+KI-water", "水面"),
                            ("MA+KI-land", "陆地"), ("MA+KI-union", "并集"),
                            ("MA+KI-ltc", "LTC")):
-            r = maki[split][key]
+            r = d[f"maki_{split}"][key]
             out.append([split, label, r["k"], pct(r["overall"]), pct(r["wga"])])
-        mo, so, mw, sw = rnd_stats(split)
+        mo, so, mw, sw = rnd_maki(d, split)
         out.append([split, "随机（3 种子均值）", "3",
                     f"{mo * 100:.2f}%±{so * 100:.2f}", f"{mw * 100:.2f}%±{sw * 100:.2f}"])
         return out
@@ -180,7 +109,7 @@ def main():
     K.table(doc, ["split", "方法", "k", "总体 acc", "WGA"],
             rows_maki("val") + rows_maki("test"),
             widths=[1.8, 5.2, 1.8, 3.6, 3.6], font_size=9, header_bg="E7E6E6")
-    fig(doc, FIG / "fig_w05_main_maki.png",
+    K.figure(doc, FIG / "fig_w05_main_maki.png",
         "图 3　方案B（MA+KI）的总体准确率与 WGA（val / test）", width=14.0)
 
     # ===== 4 换景与背景识别复评 =====
@@ -192,7 +121,7 @@ def main():
         row = [label]
         for split, direction in (("val", "to_water"), ("val", "to_land"),
                                  ("test", "to_water"), ("test", "to_land")):
-            r = swap[(split, method, direction)]
+            r = d["swap"][split, direction, method]
             row.append(f"{pct(r['flip_rate'])} / {pct(r['swap_acc'])}")
         rows.append(row)
     K.table(doc, ["方法", "val 陆鸟→水面", "val 水鸟→陆地", "test 陆鸟→水面", "test 水鸟→陆地"],
@@ -202,11 +131,11 @@ def main():
              "25.00% 降到 17.50%（并集）、15.00%（LTC）。向陆地换景的方向代价较大：val 上"
              "并集与 LTC 的翻转率都升到 50.00%，换景后准确率降到 50.00%；test 仅小幅改善"
              "（35.00%→30.00%/27.50%）。")
-    K.p(doc, "背景识别用 B1 原图与 B2 去前景两种口径。val 基线为 77.98%/75.48%，并集为 "
-             "76.15%/73.89%（−1.83pp/−1.59pp），LTC 为 67.39%/65.14%（−10.59pp/−10.34pp）；"
-             "test 基线 78.08%/75.25%，并集 76.49%/74.46%（−1.59pp/−0.79pp），LTC "
-             "67.66%/65.90%（−10.42pp/−9.35pp）。并集对通用背景识别的损伤明显小于 LTC。")
-    fig(doc, FIG / "fig_w05_swap_bg.png",
+    K.p(doc, "背景识别用 B1 原图与 B2 去前景两种口径。val 基线为 73.06%/69.47%，并集为 "
+             "70.64%/67.97%（−2.42pp/−1.50pp），LTC 为 61.88%/60.72%（−11.18pp/−8.75pp）；"
+             "test 基线 73.14%/70.07%，并集 70.62%/68.90%（−2.52pp/−1.17pp），LTC "
+             "60.27%/59.70%（−12.87pp/−10.37pp）。并集对通用背景识别的损伤明显小于 LTC。")
+    K.figure(doc, FIG / "fig_w05_swap_bg.png",
         "图 4　抑制后的换景翻转率与背景识别准确率（LAION，k=3）", width=15.0)
 
     # ===== 5 B3 独立场景 =====
@@ -225,12 +154,12 @@ def main():
                     "—", "—", pp(statistics.mean(ro) - float(b3["baseline"]["bg_acc"]))])
     K.table(doc, ["方法", "整体背景", "水面背景", "陆地背景", "整体 Δ"],
             b3_rows, widths=[3.4, 3.0, 3.0, 3.0, 3.6], font_size=9, header_bg="E7E6E6")
-    K.p(doc, "基线整体背景准确率 88.73%。抑制背景头后，并集降到 85.69%（−3.04pp）、水面 "
-             "85.59%（−3.14pp）、陆地 85.78%（−2.94pp），LTC 降到 83.63%（−5.10pp）；"
-             "随机对照为 88.53%（−0.20pp），基本不掉。分背景看，水面背景不降反升"
-             "（91.57%→94.51% 并集），下降集中在陆地背景（85.88%→76.86%，−9.02pp）。"
+    K.p(doc, "基线整体背景准确率 86.96%。抑制背景头后，并集降到 85.49%（−1.47pp）、水面 "
+             "85.29%（−1.67pp）、陆地 85.49%（−1.47pp），LTC 降到 83.04%（−3.92pp）；"
+             "随机对照为 86.99%（+0.03pp），基本不掉。分背景看，水面背景不降反升"
+             "（90.20%→93.73% 并集），下降集中在陆地背景（83.73%→77.25%，−6.48pp）。"
              "代价主要落在陆地背景，随机压头几乎不产生这一代价。")
-    fig(doc, FIG / "fig_b3_independent_scenes.png",
+    K.figure(doc, FIG / "fig_b3_independent_scenes.png",
         "图 5　B3 独立场景：抑制背景头前后的场景分类准确率", width=13.5)
 
     # ===== 6 开题报告 v0 =====
@@ -244,7 +173,7 @@ def main():
 
     # 控制台回显关键数字，便于人工核对
     for split in ("val", "test"):
-        mo, so, mw, sw = rnd_stats(split)
+        mo, so, mw, sw = rnd_maki(d, split)
         print(f"{split} MA+KI random: {mo*100:.2f}±{so*100:.2f} / {mw*100:.2f}±{sw*100:.2f}")
 
 

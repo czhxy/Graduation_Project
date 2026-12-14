@@ -184,5 +184,7 @@ K.bullet(doc, "没有保证这条路一定顺利。第三章那四种结果叙�
 K.p(doc, "")
 K.caption(doc, "文档版本：v2.0 · 2026-11-24　|　配套文档：00~05 号 Word ＋ 06 号 Excel 追踪表")
 
-K.save(doc, OUT)
-print("OK ->", OUT)
+
+if __name__ == "__main__":
+    K.save(doc, OUT)
+    print("OK ->", OUT)

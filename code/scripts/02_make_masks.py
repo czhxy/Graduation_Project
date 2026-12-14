@@ -19,7 +19,6 @@
 """
 import argparse
 import csv
-import hashlib
 import sys
 import tarfile
 from pathlib import Path
@@ -31,6 +30,9 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog, sha256
+
 CUB_TGZ = ROOT / "data" / "raw" / "CUB_200_2011.tgz"
 SEG_TGZ = ROOT / "data" / "raw" / "segmentations.tgz"   # 官方记录 w9d68-gec53（CUB-200-2011 Segmentations）
 CUB_DIR = ROOT / "data" / "raw" / "CUB_200_2011"
@@ -38,20 +40,7 @@ WB = ROOT / "data" / "raw" / "waterbirds"
 REPORT = ROOT / "data" / "raw" / "_mask_report.txt"
 N_CHECK = 20
 
-lines = []
-
-
-def log(msg=""):
-    lines.append(str(msg))
-    print(msg)
-
-
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+log = RunLog()
 
 
 def main():
@@ -155,7 +144,7 @@ def main():
         log(f"[5] 前景占比（{len(ratios)} 张抽样）：均值 {np.mean(ratios):.3f}，"
             f"最小 {np.min(ratios):.3f}，最大 {np.max(ratios):.3f}")
 
-    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    REPORT.write_text("\n".join(log.lines), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@
 【前置】
     1) `22_shortcut_heads.py` 已生成 head_scores_water.csv / head_scores_land.csv（train 选头）
     2) `21_ablation_smoke.py` 已生成 code/results/cache/head_means_train_seed42.npz
-    3) 测试集纪律：本脚本只评 val，不碰 test（S46 之后才允许 test）。
+    3) 测试集纪律：默认评 val。test 已归档，复核时直接读表。
 
 【做什么】
     对每个请求的 k，构造六组头集合，用**同一操作**（前向 mean ablation）在 val 上评测：
@@ -30,7 +30,6 @@
 import argparse
 import csv
 import random
-import re
 import statistics
 import sys
 import time
@@ -39,6 +38,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.results import upsert_csv
+from src.runtime import RunLog, read_config
+from src.eval.clip_model import load_frozen_clip
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -48,45 +50,16 @@ import torch
 
 from src.data.waterbirds import WaterbirdsDataset  # noqa: E402
 from src.eval.zeroshot import (                     # noqa: E402
-    build_text_embeddings, compute_metrics, format_metrics, predict_dataset,
+    build_text_embeddings, compute_metrics, predict_dataset,
 )
+from src.intervene.select_heads import build_union, top_k
 from src.intervene import HeadAblator               # noqa: E402
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
 LTC_HEADS = [(11, 3), (11, 9), (9, 6)]              # OpenAI 动态选头（2026-11-30；非论文固定头）
 ALL_HEADS = [(l, h) for l in range(12) for h in range(12)]
 
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    cfg = {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-        "prompt_template": find(r'^\s*prompt_template:\s*"([^"]+)"', "A photo of a {class}"),
-        "class_names": find(r"^\s*class_names:\s*\[([^\]]+)\]", "landbird, waterbird"),
-    }
-    cfg["class_names"] = [s.strip() for s in cfg["class_names"].split(",") if s.strip()]
-    return cfg
+log = RunLog()
 
 
 def load_scores(csv_path, field="score_cont"):
@@ -98,45 +71,6 @@ def load_scores(csv_path, field="score_cont"):
         for r in csv.DictReader(f):
             scores[(int(r["layer"]), int(r["head"]))] = float(r[field])
     return scores
-
-
-def top_k(scores, k):
-    return [h for h, _ in sorted(scores.items(), key=lambda kv: -kv[1])[:k]]
-
-
-def build_union(water_set, land_set, k, mode, water_scores, land_scores):
-    """按指定规则构造恰好 k 头的并集（候选不足时调用方已降 k）。
-
-    mode:
-        alternate  两组交替取头（w1, l1, w2, l2, …）——保证两条捷径都参与
-        raw        按「在任一组中的原始分数」取最大
-        rank_norm  先把每组分数换成组内排名归一化值，再取最大——消除两组尺度差异
-    """
-    candidates = list(dict.fromkeys(water_set + land_set))
-    if mode == "alternate":
-        union = []
-        for i in range(k):
-            for lst in (water_set, land_set):
-                if i < len(lst) and lst[i] not in union:
-                    union.append(lst[i])
-                    if len(union) == k:
-                        return union
-        return union
-    if mode == "raw":
-        def score(h):
-            return max(water_scores.get(h, -1e9), land_scores.get(h, -1e9))
-    elif mode == "rank_norm":
-        def norm(d):
-            ranked = sorted(d.items(), key=lambda kv: -kv[1])
-            n = len(ranked)
-            return {h: 1.0 - i / n for i, (h, _) in enumerate(ranked)}
-        wn, ln = norm(water_scores), norm(land_scores)
-
-        def score(h):
-            return max(wn.get(h, -1.0), ln.get(h, -1.0))
-    else:
-        raise ValueError(f"未知 union mode: {mode}")
-    return sorted(candidates, key=score, reverse=True)[:k]
 
 
 def evaluate(model, ds, text_embed, device, batch_size):
@@ -204,8 +138,6 @@ def main():
     log("=" * 80)
     log(f"[0] run_id = {run_id} | ks={args.ks} | random seeds={args.random_seeds}")
 
-    import open_clip
-    from open_clip.transform import image_transform
 
     torch.manual_seed(cfg["seed"])
     random.seed(cfg["seed"])
@@ -213,22 +145,8 @@ def main():
     device = torch.device("cuda" if use_cuda else "cpu")
     log(f"[1] 设备：{device}")
 
-    if args.pretrained == "openai":
-        model = open_clip.load_openai_model(
-            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-            device=str(device), precision="fp32")
-    else:
-        model, _, _ = open_clip.create_model_and_transforms(
-            cfg["model_name"], pretrained=args.pretrained,
-            device=str(device), precision="fp32")
-    model.eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
+    model, pre, tokenizer = load_frozen_clip(cfg, args.pretrained, device)
 
-    pre = image_transform(cfg["image_size"], is_train=False,
-                          mean=open_clip.OPENAI_DATASET_MEAN,
-                          std=open_clip.OPENAI_DATASET_STD)
-    tokenizer = open_clip.get_tokenizer(cfg["model_name"])
     text_embed, _ = build_text_embeddings(
         model, tokenizer, class_names=cfg["class_names"],
         template=cfg["prompt_template"], device=device)
@@ -242,7 +160,7 @@ def main():
     log(f"[2] 均值：{cache.relative_to(ROOT)} | shape={tuple(means.shape)}")
 
     ds = WaterbirdsDataset(data_root=cfg["data_root"], split=args.split, transform=pre)
-    log(f"[3] 评测：{len(ds)} 张（{args.split}；不碰 test）")
+    log(f"[3] 评测：{len(ds)} 张（{args.split}）")
 
     ablator = HeadAblator(model.visual)
     ablator.patch()
@@ -333,21 +251,13 @@ def main():
     # 落盘
     csv_path = cfg["results_dir"] / "csv" / f"shortcut_sets_{args.split}{suffix}.csv"
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    old = []
-    if csv_path.exists():
-        with open(csv_path, newline="", encoding="utf-8") as f:
-            old = [r for r in csv.DictReader(f) if r.get("run_id") != run_id]
-    old.extend(rows_out)
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows_out[0].keys()))
-        w.writeheader()
-        w.writerows(old)
+    upsert_csv(csv_path, rows_out)
 
     log_path = cfg["logs_dir"] / f"shortcut_sets_{args.split}_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"\n[6] CSV → {csv_path.relative_to(ROOT)}（{len(rows_out)} 行）")
     log(f"总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
     # 结论
     log(f"\n[7] 结论（split={args.split}；test 仅按冻结方案评一次）")

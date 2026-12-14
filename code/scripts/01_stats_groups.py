@@ -19,8 +19,6 @@
 """
 import argparse
 import csv
-import hashlib
-import re
 import shutil
 import sys
 import tarfile
@@ -32,6 +30,9 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog, sha256, read_config
+
 ARCHIVE = ROOT / "data" / "raw" / "waterbird_stanford.tar.gz"
 DEFAULT_DEST = ROOT / "data" / "raw" / "waterbirds"
 EXPECTED_SHA = "56c51b77f7d17283ac97003d973e9107e8af9ceebffcb0c8be14d024f846f951"
@@ -44,31 +45,11 @@ GROUPS = {("1", "1"): "waterbird_on_water", ("1", "0"): "waterbird_on_land",
           ("0", "0"): "landbird_on_land", ("0", "1"): "landbird_on_water"}
 SPLIT = {"0": "train", "1": "val", "2": "test"}
 
-lines = []
-
-
-def log(msg=""):
-    lines.append(str(msg))
-    print(msg)
-
-
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+log = RunLog()
 
 
 def dest_from_config(config_path):
-    if not config_path:
-        return DEFAULT_DEST
-    text = Path(config_path).read_text(encoding="utf-8")
-    m = re.search(r"data_root:\s*(\S+)", text)
-    if not m:
-        return DEFAULT_DEST
-    p = Path(m.group(1).replace("/", "\\"))
-    return (Path(config_path).resolve().parent / p).resolve()
+    return read_config(config_path).get("data_root", DEFAULT_DEST) if config_path else DEFAULT_DEST
 
 
 def prepare(dest):
@@ -87,7 +68,7 @@ def prepare(dest):
     log(f"    期望：{EXPECTED_SHA}")
     if digest != EXPECTED_SHA:
         log("    [X] 校验失败，停止（文件可能没下完整）")
-        REPORT.write_text("\n".join(lines), encoding="utf-8")
+        REPORT.write_text("\n".join(log.lines), encoding="utf-8")
         raise SystemExit(1)
     log("    [OK] 校验通过")
 
@@ -106,7 +87,7 @@ def prepare(dest):
     meta = next(tmp.rglob("metadata.csv"), None)
     if meta is None:
         log("    [X] 包内没有 metadata.csv")
-        REPORT.write_text("\n".join(lines), encoding="utf-8")
+        REPORT.write_text("\n".join(log.lines), encoding="utf-8")
         raise SystemExit(1)
 
     log(f"[4] 移动到 {dest.relative_to(ROOT)}")
@@ -169,7 +150,7 @@ def main():
             w.writerow([sp] + [table[sp][g] for g in ORDER] + [sum(table[sp][g] for g in ORDER)])
     log("[8] 已写 code/results/csv/group_stats.csv")
 
-    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    REPORT.write_text("\n".join(log.lines), encoding="utf-8")
 
 
 if __name__ == "__main__":

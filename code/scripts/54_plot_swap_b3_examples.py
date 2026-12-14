@@ -15,6 +15,7 @@
   F:\\anaconda\\envs\\clipbg\\python.exe code/scripts/54_plot_swap_b3_examples.py
 """
 import csv
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -23,7 +24,9 @@ import matplotlib.pyplot as plt
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-CSV = ROOT / "code" / "results" / "csv"
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
+
 FIG = ROOT / "paper" / "03_图表"
 SWAP_ROOT = ROOT / "data" / "processed" / "swaps"
 WB_ROOT = ROOT / "data" / "raw" / "waterbirds"
@@ -35,10 +38,6 @@ plt.rcParams.update({
     "figure.dpi": 120,
     "savefig.dpi": 300,
 })
-
-
-def read_csv(name):
-    return list(csv.DictReader(open(CSV / name, encoding="utf-8-sig")))
 
 
 def pick_swap(direction, split="val"):

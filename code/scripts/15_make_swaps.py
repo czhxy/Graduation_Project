@@ -30,26 +30,24 @@
 import argparse
 import csv
 import random
-import re
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
-import cv2
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog, read_config
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from src.data.waterbirds import GROUP_CN, GROUP_NAMES, read_metadata  # noqa: E402
-from src.data.swap import (  # noqa: E402
-    composite_swap, dilate_mask, inpaint_background, inpaint_lama,
-    load_mask, resize_background,
+from src.data.waterbirds import GROUP_NAMES, read_metadata  # noqa: E402
+from src.data.swap import (
+    DIRECTIONS, DONOR_MAX_LAB_DIST, build_swap, load_mask, pick_sources, pick_donors,
 )
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
@@ -57,103 +55,7 @@ OUT_ROOT = ROOT / "data" / "processed" / "swaps"
 CSV_DIR = ROOT / "code" / "results" / "csv"
 FIG_DIR = ROOT / "code" / "results" / "figures"
 
-DIRECTIONS = [
-    {"name": "to_water", "shortcut": "water_shortcut", "src_group": 2, "donor_place": 1,
-     "cn": "陆鸟（陆地背景）→ 水面背景"},
-    {"name": "to_land", "shortcut": "land_shortcut", "src_group": 0, "donor_place": 0,
-     "cn": "水鸟（水面背景）→ 陆地背景"},
-]
-DONOR_MAX_RATIO = 0.12
-DONOR_MAX_LAB_DIST = 12.0
-
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    return {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "mask_dir": (base / find(r"^\s*segmentations_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "blend_px": int(find(r"^\s*blend_px:\s*(\d+)", "2")),
-        "min_mask_ratio": float(find(r"^\s*min_mask_ratio:\s*([\d.]+)", "0.05")),
-        "max_mask_ratio": float(find(r"^\s*max_mask_ratio:\s*([\d.]+)", "0.60")),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-    }
-
-
-def ratio_of(mask_dir, img_filename):
-    return float(load_mask(mask_dir, img_filename).mean())
-
-
-def pick_sources(meta, cfg, split_id, src_group, n, rng):
-    cand = [r for r in meta if r["split"] == split_id and r["group"] == src_group]
-    rng.shuffle(cand)
-    picked = []
-    for r in cand:
-        ratio = ratio_of(cfg["mask_dir"], r["img_filename"])
-        if cfg["min_mask_ratio"] <= ratio <= cfg["max_mask_ratio"]:
-            picked.append({**r, "mask_ratio": ratio})
-            if len(picked) == n:
-                break
-    return picked
-
-
-def pick_donors(meta, cfg, donor_place, n, rng):
-    cand = [r for r in meta if r["split"] == 0 and r["place"] == donor_place]
-    rng.shuffle(cand)
-    picked = []
-    for r in cand:
-        ratio = ratio_of(cfg["mask_dir"], r["img_filename"])
-        if cfg["min_mask_ratio"] <= ratio <= DONOR_MAX_RATIO:
-            picked.append({**r, "mask_ratio": ratio})
-            if len(picked) == n:
-                break
-    return picked
-
-
-def build_one(cfg, src, donor, inpaint_mode, lama):
-    src_img = np.asarray(Image.open(cfg["data_root"] / src["img_filename"]).convert("RGB"))
-    fg = load_mask(cfg["mask_dir"], src["img_filename"],
-                   target_size=(src_img.shape[1], src_img.shape[0]))
-
-    donor_img = np.asarray(Image.open(cfg["data_root"] / donor["img_filename"]).convert("RGB"))
-    donor_mask = load_mask(cfg["mask_dir"], donor["img_filename"],
-                           target_size=(donor_img.shape[1], donor_img.shape[0]))
-    if inpaint_mode == "lama":
-        donor_bg = inpaint_lama(lama, donor_img, donor_mask, dilate_px=8)
-    else:
-        donor_bg = inpaint_background(donor_img, donor_mask)
-
-    fill = dilate_mask(donor_mask, 8)
-    ring = dilate_mask(donor_mask, 28) & ~fill
-    lab = cv2.cvtColor(donor_bg, cv2.COLOR_RGB2LAB).astype(np.float32)
-    donor_lab_dist = (float(np.linalg.norm(lab[fill].mean(0) - lab[ring].mean(0)))
-                      if fill.any() and ring.any() else 0.0)
-    donor_bg = resize_background(donor_bg, src_img.shape[:2])
-
-    swap = composite_swap(src_img, donor_bg, fg, feather_px=max(cfg["blend_px"], 3))
-
-    fg_px = fg.astype(bool)
-    fg_maxdiff = (float(np.abs(swap.astype(np.int16) - src_img.astype(np.int16))[fg_px].max())
-                  if fg_px.any() else 0.0)
-    bg_mae = (float(np.abs(swap.astype(np.int16) - src_img.astype(np.int16))[~fg_px].mean())
-              if (~fg_px).any() else 0.0)
-    qc = {"fg_maxdiff": fg_maxdiff, "bg_mae": bg_mae, "fg_ratio": float(fg_px.mean()),
-          "fg_px": int(fg_px.sum()), "donor_ratio": float(donor["mask_ratio"]),
-          "donor_lab_dist": donor_lab_dist}
-    return swap, src_img, donor_bg, qc
+log = RunLog()
 
 
 def contact_sheet(items, name, title, cols=8, thumb=260):
@@ -284,7 +186,7 @@ def main():
                 if (donor["img_id"] in used or donor["img_id"] == src["img_id"]
                         or donor["place_filename"] == src["place_filename"]):
                     continue
-                swap, src_img, donor_bg, qc = build_one(cfg, src, donor, args.inpaint, lama)
+                swap, src_img, donor_bg, _, qc = build_swap(cfg, src, donor, args.inpaint, lama)
                 if qc["donor_lab_dist"] > DONOR_MAX_LAB_DIST and pool_idx < len(donors):
                     continue
                 chosen = (donor, swap, src_img, donor_bg, qc)
@@ -371,7 +273,7 @@ def main():
     log_path = cfg["logs_dir"] / f"swaps_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"    总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

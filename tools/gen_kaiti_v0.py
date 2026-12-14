@@ -11,20 +11,18 @@
 输出：
     paper/00_开题/开题报告_v0.docx
 """
-import csv
 import json
 import statistics
 import sys
 from pathlib import Path
 
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
 import docx_kit as K
 
-CSV = ROOT / "code" / "results" / "csv"
 FIG = ROOT / "paper" / "03_图表"
 KAITI = ROOT / "paper" / "00_开题"
 OUT = KAITI / "开题报告_v0.docx"
@@ -35,11 +33,6 @@ GROUP_COLS = [
     ("landbird_on_land", "陆鸟·陆地"),
     ("landbird_on_water", "陆鸟·水面"),
 ]
-
-
-def read_csv(name):
-    with open(CSV / name, "r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
 
 
 def pct(x):
@@ -66,13 +59,6 @@ def heads_b3(raw):
     if not raw or raw == "—":
         return "—"
     return " / ".join(raw.split("|"))
-
-
-def fig(doc, path, caption, width):
-    para = doc.add_paragraph()
-    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    para.add_run().add_picture(str(path), width=Cm(width))
-    K.caption(doc, caption)
 
 
 def main():
@@ -213,7 +199,7 @@ def main():
     K.p(doc, "技术路线分 9 个环节：冻结模型与数据 → 零样本基线 → 前景掩码与同前景换景 → "
              "两类捷径诊断 → TextSpan 式头级评分 → 水面捷径头定位 → 陆地捷径头定位 → "
              "重合分析与并集联合抑制 → 同 k 对比评测。路线见图 1，各环节的输入/输出见表 1。")
-    fig(doc, KAITI / "图_技术路线.png", "图 1　技术路线：9 个环节（2026-11-30 绘制）", width=15.2)
+    K.figure(doc, KAITI / "图_技术路线.png", "图 1　技术路线：9 个环节（2026-11-30 绘制）", width=15.2)
     K.hint(doc, "注：图 1 为 2026-11-30 版本，其中 ④ 的“B3 待补”已于 2026-12-01 补完，"
                 "结果见表 4；正式提交前会把图中文字同步为“B3 已补”。")
 
@@ -312,7 +298,7 @@ def main():
     K.table(doc, ["方法", "抑制头", "整体", "水面", "陆地", "预测水面", "Δ"],
             rows, widths=[3.0, 3.4, 1.8, 1.8, 1.8, 1.8, 1.3],
             font_size=8, header_bg="E7E6E6", first_col_bold=True)
-    fig(doc, FIG / "fig_b3_independent_scenes.png",
+    K.figure(doc, FIG / "fig_b3_independent_scenes.png",
         "图 2　B3 独立场景：抑制背景头前后的背景识别", width=15.0)
     K.p(doc, "B3 结论：baseline 整体 88.73%，水面 91.57%、陆地 85.88%；水面/陆地/并集抑制后"
              "整体降到 85.59/85.78/85.69（约 −3pp），LTC 降到 83.63（−5.10pp），随机组 88.53"

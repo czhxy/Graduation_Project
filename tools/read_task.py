@@ -10,7 +10,6 @@ if hasattr(sys.stdout, "reconfigure"):
 
 path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     "docs", "任务书 Transformer大模型图像分类中的背景依赖分析与抑制研究.docx")
-doc = Document(path)
 
 def iter_block_items(parent):
     from docx.oxml.ns import qn
@@ -21,19 +20,24 @@ def iter_block_items(parent):
         elif child.tag == qn('w:tbl'):
             yield Table(child, parent)
 
-out = []
-for block in iter_block_items(doc):
-    if isinstance(block, Paragraph):
-        t = block.text.strip()
-        if t:
-            out.append(f"[{block.style.name}] {t}")
-    else:
-        out.append("[TABLE]")
-        for row in block.rows:
-            cells = [c.text.strip().replace("\n", " / ") for c in row.cells]
-            out.append(" | ".join(cells))
-        out.append("[/TABLE]")
 
-print("\n".join(out))
+def main():
+    doc = Document(path)
+    out = []
+    for block in iter_block_items(doc):
+        if isinstance(block, Paragraph):
+            t = block.text.strip()
+            if t:
+                out.append(f"[{block.style.name}] {t}")
+        else:
+            out.append("[TABLE]")
+            for row in block.rows:
+                cells = [c.text.strip().replace("\n", " / ") for c in row.cells]
+                out.append(" | ".join(cells))
+            out.append("[/TABLE]")
 
-# also headers/footers? skip
+    print("\n".join(out))
+
+
+if __name__ == "__main__":
+    main()

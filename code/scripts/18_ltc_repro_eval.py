@@ -2,7 +2,7 @@
 """LTC-MA 方法在 OpenAI 权重上的动态选头 + PRS 表征贡献编辑评估。
 
 在 ltc 环境运行（第三方代码依赖 torch 2.4 / transformers 4.44）：
-    F:\\anaconda\\envs\\ltc\\python.exe code/scripts/18_ltc_repro_eval.py
+    F:\\anaconda\\envs\\ltc\\python.exe code/scripts/18_ltc_repro_eval.py --classifier-npy _classifier_task_prompt.npy
 
 前置：已经用官方 compute_prs.py 生成（**OpenAI 权重**）
     third_party/CLIP_LTC/output_dir/binary_waterbirds/ViT-B-16.pkl      (train)
@@ -68,7 +68,7 @@ def main():
     ap.add_argument("--train-pkl", default="ViT-B-16.pkl")
     ap.add_argument("--val-pkl", default="ViT-B-16_val.pkl")
     ap.add_argument("--test-pkl", default="ViT-B-16_test.pkl")
-    ap.add_argument("--splits", nargs="+", default=["val", "test"],
+    ap.add_argument("--splits", nargs="+", default=["val"],
                     choices=["val", "test"], help="要评估的 split（缺 test pkl 时只跑 val）")
     ap.add_argument("--select-split", default="train", choices=["train", "val"],
                     help="选头用的 pkl；train pkl 缺失时可退回 val（仅诊断）")
@@ -125,6 +125,11 @@ def main():
                          "n": len(y), "k": len(heads), "acc": f"{acc:.6f}", "wga": f"{wga:.6f}",
                          "groups": str({k: round(v, 4) for k, v in groups.items()})})
 
+    # 单独复算 val 时保留已登记的 test 记录，反之亦然。
+    if OUT_CSV.exists():
+        with OUT_CSV.open(encoding="utf-8-sig", newline="") as f:
+            rows.extend(r for r in csv.DictReader(f) if r["split"] not in args.splits)
+        rows.sort(key=lambda r: r["split"] == "test")
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     with open(OUT_CSV, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))

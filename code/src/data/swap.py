@@ -8,7 +8,7 @@
     - donor 必须先去鸟：用 donor 自己的掩码把鸟区置换成 inpaint 修补后的背景，
       否则会把“第二只鸟”贴进换景图，换景分数作废。
 
-本模块只做像素运算，不做选图、不写判断逻辑；选图与 QC 在 scripts/14_swap_pilot.py。
+预实验和正式实验共用候选采样、合成与质检。两个入口各自控制样本数量和输出。
 
 约定：
     - 图像均为 RGB uint8（H, W, 3）
@@ -107,3 +107,74 @@ def resize_background(donor_bg_rgb, size_hw):
     h, w = size_hw
     img = Image.fromarray(donor_bg_rgb).resize((w, h), Image.LANCZOS)
     return np.asarray(img)
+
+
+DIRECTIONS = [
+    {"name": "to_water", "shortcut": "water_shortcut", "src_group": 2, "donor_place": 1,
+     "cn": "陆鸟（陆地背景）→ 水面背景"},
+    {"name": "to_land", "shortcut": "land_shortcut", "src_group": 0, "donor_place": 0,
+     "cn": "水鸟（水面背景）→ 陆地背景"},
+]
+DONOR_MAX_RATIO = 0.12
+DONOR_MAX_LAB_DIST = 12.0
+
+
+def _pick(candidates, cfg, n, rng, upper):
+    """先打乱再按掩码覆盖率筛选，保留历史随机数消费顺序。"""
+    rng.shuffle(candidates)
+    picked = []
+    for row in candidates:
+        ratio = float(load_mask(cfg["mask_dir"], row["img_filename"]).mean())
+        if cfg["min_mask_ratio"] <= ratio <= upper:
+            picked.append({**row, "mask_ratio": ratio})
+            if len(picked) == n:
+                break
+    return picked
+
+
+def pick_sources(meta, cfg, split_id, src_group, n, rng):
+    candidates = [r for r in meta if r["split"] == split_id and r["group"] == src_group]
+    return _pick(candidates, cfg, n, rng, cfg["max_mask_ratio"])
+
+
+def pick_donors(meta, cfg, donor_place, n, rng):
+    candidates = [r for r in meta if r["split"] == 0 and r["place"] == donor_place]
+    return _pick(candidates, cfg, n, rng, DONOR_MAX_RATIO)
+
+
+def build_swap(cfg, src, donor, inpaint_mode, lama=None, *, pilot=False):
+    """预实验按 5 像素计算质检边界，正式版两种修补算法均按 8 像素计算。"""
+    src_img = np.asarray(Image.open(cfg["data_root"] / src["img_filename"]).convert("RGB"))
+    fg = load_mask(cfg["mask_dir"], src["img_filename"],
+                   target_size=(src_img.shape[1], src_img.shape[0]))
+
+    donor_img = np.asarray(Image.open(cfg["data_root"] / donor["img_filename"]).convert("RGB"))
+    donor_mask = load_mask(cfg["mask_dir"], donor["img_filename"],
+                           target_size=(donor_img.shape[1], donor_img.shape[0]))
+    if inpaint_mode == "lama":
+        donor_bg = inpaint_lama(lama, donor_img, donor_mask, dilate_px=8)
+    elif inpaint_mode == "telea":
+        donor_bg = inpaint_background(donor_img, donor_mask)
+    else:
+        raise ValueError(f"未知背景修补方法 {inpaint_mode}")
+
+    edge = 5 if pilot else 8
+    fill = dilate_mask(donor_mask, edge)
+    ring = dilate_mask(donor_mask, edge + 20) & ~fill
+    lab = cv2.cvtColor(donor_bg, cv2.COLOR_RGB2LAB).astype(np.float32)
+    donor_lab_dist = (float(np.linalg.norm(lab[fill].mean(0) - lab[ring].mean(0)))
+                      if fill.any() and ring.any() else 0.0)
+    donor_bg = resize_background(donor_bg, src_img.shape[:2])
+
+    feather = cfg["blend_px"] if pilot else max(cfg["blend_px"], 3)
+    swap = composite_swap(src_img, donor_bg, fg, feather_px=feather)
+
+    fg_px = fg.astype(bool)
+    fg_maxdiff = (float(np.abs(swap.astype(np.int16) - src_img.astype(np.int16))[fg_px].max())
+                  if fg_px.any() else 0.0)
+    bg_mae = (float(np.abs(swap.astype(np.int16) - src_img.astype(np.int16))[~fg_px].mean())
+              if (~fg_px).any() else 0.0)
+    qc = {"fg_maxdiff": fg_maxdiff, "bg_mae": bg_mae, "fg_ratio": float(fg_px.mean()),
+          "fg_px": int(fg_px.sum()), "donor_ratio": float(donor["mask_ratio"]),
+          "donor_lab_dist": donor_lab_dist}
+    return swap, src_img, donor_bg, donor_img, qc

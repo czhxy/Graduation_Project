@@ -17,7 +17,7 @@
 用法：
   F:\\anaconda\\envs\\clipbg\\python.exe code/scripts/43_plot_w04_laion.py
 """
-import csv
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -26,7 +26,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-CSV = ROOT / "code" / "results" / "csv"
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
+
 OUT = ROOT / "code" / "results" / "figures" / "w04_laion"
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -38,11 +40,6 @@ plt.rcParams["savefig.dpi"] = 300
 GROUP_NAMES = ["waterbird_on_water", "waterbird_on_land", "landbird_on_land", "landbird_on_water"]
 GROUP_LABEL = ["水鸟·水面", "水鸟·陆地", "陆鸟·陆地", "陆鸟·水面"]
 COLORS = ["#2a78d6", "#eb6834"]
-
-
-def read_csv(name):
-    with open(CSV / name, "r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
 
 
 def fig1_baseline():

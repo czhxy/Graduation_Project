@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """生成 06_进度追踪表.xlsx"""
 import sys, os
-from datetime import date, timedelta
+from datetime import date
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -675,8 +675,10 @@ ws8.freeze_panes = "B4"
 # 打开时强制重算：openpyxl 只写公式不写值，Excel/WPS/LibreOffice 打开会自动算一遍
 wb.calculation.fullCalcOnLoad = True
 
-wb.save(OUT)
-print("文献 %d 篇（core %d）、里程碑 %d 个、周报 %d 行、甘特 %d 周" % (
-    len(S.LITERATURE), sum(1 for x in S.LITERATURE if x["kind"] == "core"),
-    len(S.MILESTONES), S.TOTAL_WEEKS, S.TOTAL_WEEKS))
-print("OK ->", OUT)
+
+if __name__ == "__main__":
+    wb.save(OUT)
+    print("文献 %d 篇（core %d）、里程碑 %d 个、周报 %d 行、甘特 %d 周" % (
+        len(S.LITERATURE), sum(1 for x in S.LITERATURE if x["kind"] == "core"),
+        len(S.MILESTONES), S.TOTAL_WEEKS, S.TOTAL_WEEKS))
+    print("OK ->", OUT)

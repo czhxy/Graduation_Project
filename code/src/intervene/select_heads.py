@@ -20,8 +20,48 @@
 """
 from __future__ import annotations
 
+import csv
 import hashlib
+import math
 import random
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from src.ltc_heads import LTC_HEADS_BY_WEIGHT, LTC_OPENAI, resolve_weight
+
+ALL_HEADS = [(layer, head) for layer in range(12) for head in range(12)]
+
+
+def load_scores(path, field="score"):
+    """仅从训练集读选头依据。历史探针按 rank 排序，主表按 score 排序。"""
+    scores = {}
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            head = int(row["layer"]), int(row["head"])
+            value = float(row[field])
+            if (row["split"] != "train" or head in scores or head not in ALL_HEADS
+                    or not math.isfinite(value)):
+                raise ValueError(f"{path} 训练集头评分异常：{head}")
+            scores[head] = -value if field == "rank" else value
+    return scores
+
+
+def probe_groups(csv_dir, suffix, pretrained, override, k, seeds):
+    """换景、B1/B2、B3 共用相同的头集合和随机池。"""
+    ltc = LTC_HEADS_BY_WEIGHT[resolve_weight(pretrained)]
+    if override:
+        ltc = [tuple(map(int, pair.split(","))) for pair in override.split(";") if pair.strip()]
+    scores = [load_scores(csv_dir / f"head_scores_bg_{side}{suffix}.csv", "rank")
+              for side in ("water", "land")]
+    result = build_sets(k, *scores, ltc, random_seeds=seeds)
+    if result["k_eff"] != k:
+        raise ValueError(f"候选不足，请统一调整 k 至 {result['k_eff']} 并重跑各组")
+    return {"baseline": [], **{name: arm["heads"] for name, arm in result["sets"].items()}}
 
 
 def heads_hash(heads) -> str:
@@ -69,13 +109,17 @@ def build_sets(k, water_scores, land_scores, ltc_heads, union_mode="alternate",
 
     sets 每项：{heads, hash, n_heads, role}
     """
+    if not water_scores or not land_scores:
+        raise ValueError("水面与陆地均需提供候选头")
+    if k <= 0 or not ltc_heads or len(set(ltc_heads[:k])) != len(ltc_heads[:k]):
+        raise ValueError(f"LTC 需要 {k} 个互异的候选头，请检查 k 和头列表")
     water_set = top_k(water_scores, k)
     land_set = top_k(land_scores, k)
     candidates = list(dict.fromkeys(water_set + land_set))
-    k_eff = min(k, len(candidates))
+    k_eff = min(k, len(water_set), len(land_set), len(ltc_heads))
     note = ""
     if k_eff < k:
-        note = f"|water∪land|={len(candidates)} < k={k}，按任务书降 k 到 {k_eff}"
+        note = f"单组候选不足 k={k}，各组统一降至 {k_eff}"
         water_set = top_k(water_scores, k_eff)
         land_set = top_k(land_scores, k_eff)
         candidates = list(dict.fromkeys(water_set + land_set))
@@ -83,13 +127,14 @@ def build_sets(k, water_scores, land_scores, ltc_heads, union_mode="alternate",
     union = build_union(water_set, land_set, k_eff, union_mode,
                         water_scores, land_scores)
     ltc = list(ltc_heads[:k_eff])
-    pool = [h for h in (all_heads or []) if h not in set(candidates)]
+    excluded = set(candidates)
+    pool = [h for h in (ALL_HEADS if all_heads is None else all_heads) if h not in excluded]
 
     sets = {
         "water": dict(heads=water_set, role="单独臂（水面负组）"),
         "land": dict(heads=land_set, role="单独臂（陆地负组）"),
         "union": dict(heads=union, role=f"并集（{union_mode}）"),
-        "ltc": dict(heads=ltc, role="LTC 原方案（仅 MA）"),
+        "ltc": dict(heads=ltc, role="LTC 对照"),
     }
     for seed in random_seeds:
         sets[f"random_seed{seed}"] = dict(
@@ -105,28 +150,17 @@ def build_sets(k, water_scores, land_scores, ltc_heads, union_mode="alternate",
 
 if __name__ == "__main__":
     # 生成 pilot_heads.csv（手册 S61 产出）
-    import csv
-    import sys
-    from pathlib import Path
 
     ROOT = Path(__file__).resolve().parents[3]
     CSV_DIR = ROOT / "code" / "results" / "csv"
 
-    def load(path, field):
-        with open(CSV_DIR / path, newline="", encoding="utf-8") as f:
-            return {(int(r["layer"]), int(r["head"])): float(r[field])
-                    for r in csv.DictReader(f)}
-
-    water = load("head_scores_bg_water.csv", "score")
-    land = load("head_scores_bg_land.csv", "score")
-    all_heads = [(l, h) for l in range(12) for h in range(12)]
-    ltc_heads = [(11, 3), (11, 9), (9, 6)]
+    water = load_scores(CSV_DIR / "head_scores_bg_water.csv")
+    land = load_scores(CSV_DIR / "head_scores_bg_land.csv")
 
     rows = []
     for k in (1, 2, 3, 5):
         for mode in ("alternate", "rank_norm", "raw"):
-            res = build_sets(k, water, land, ltc_heads, union_mode=mode,
-                             random_seeds=(0, 1, 2), all_heads=all_heads)
+            res = build_sets(k, water, land, LTC_OPENAI, union_mode=mode)
             for name, s in res["sets"].items():
                 if name.startswith("random") and mode != "alternate":
                     continue            # 随机与并集规则无关，只记一次

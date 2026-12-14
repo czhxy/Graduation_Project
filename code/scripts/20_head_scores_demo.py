@@ -45,7 +45,6 @@
 """
 import argparse
 import csv
-import re
 import sys
 import time
 from datetime import datetime
@@ -53,6 +52,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))          # 让 `import src...` 可用
+from src.runtime import RunLog, read_config
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -75,47 +75,7 @@ LAND_CONCEPTS = {"land", "grass", "ground"}
 # 仅用于对照本 demo 的排名，不代表本课题的两条捷径头。
 LTC_REF_HEADS = [(11, 3), (11, 9), (9, 6)]
 
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    """只读本脚本需要的字段（沿用 04/13 脚本的正则方式，不引入 pyyaml）。"""
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    cfg = {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "figures_dir": (base / find(r"^\s*figures_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-        "num_samples": int(find(r"^\s*num_samples:\s*(\d+)", "200")),
-        "aggregate": find(r"^\s*aggregate:\s*(\S+)", "mean"),
-    }
-
-    def concepts(key):
-        m = re.search(rf"^\s*{key}:\s*\[([^\]]+)\]", text, re.MULTILINE)
-        if not m:
-            raise ValueError(f"base.yaml 找不到 scoring.text_concepts.{key}")
-        return [s.strip() for s in m.group(1).split(",") if s.strip()]
-
-    cfg["concepts_bg"] = concepts("background")
-    cfg["concepts_fg"] = concepts("foreground")
-    return cfg
+log = RunLog()
 
 
 def build_concept_vectors(model, tokenizer, concepts, device, template="a photo of {}."):
@@ -392,7 +352,7 @@ def main():
     log_path = cfg["logs_dir"] / f"head_scores_demo_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"\n总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
     # ---------- 9. 一句话结论 ----------
     log("\n[11] 结论（demo 口径）")

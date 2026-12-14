@@ -22,7 +22,6 @@
 记录字段：split 样本数、prompt、权重版本（大小 + sha256）、随机种子、torch/open_clip 版本。
 """
 import csv
-import hashlib
 import sys
 import time
 from datetime import datetime
@@ -30,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.runtime import RunLog, sha256
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -47,20 +47,7 @@ GROUP_STATS = CSV_DIR / "group_stats.csv"
 WEIGHTS = ROOT / "data" / "weights" / "ViT-B-16.pt"
 EXPECTED_COUNTS = [642, 642, 2255, 2255]
 
-lines = []
-
-
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+log = RunLog()
 
 
 def main():
@@ -167,12 +154,12 @@ def main():
     log(f"S46 复算结论：{'PASS ✅ 两套结果完全一致' if ok else 'FAIL ❌ 需要排查'}")
     log(f"    prompt：{prompts}")
     log(f"    权重：{WEIGHTS.name}，{WEIGHTS.stat().st_size} bytes，sha256 {weights_sha[:16]}…")
-    log(f"    随机种子：42（configs/base.yaml）")
+    log("    随机种子：42（configs/base.yaml）")
 
     # ---------- 4. 落盘 ----------
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     log_path_final = LOG_PATH
-    log_path_final.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path_final.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
     with open(CSV_DIR / "baseline_recheck.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=[
             "split", "n", "overall_acc_csv", "overall_acc_independent",

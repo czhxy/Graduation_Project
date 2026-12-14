@@ -13,7 +13,7 @@
 
 【口径】
     - 任务：water vs land 二分类，标签 = metadata 的 place；
-    - 提示词固定 "a photo of water." / "a photo of land."；
+    - 提示词固定 "A photo of water" / "A photo of land"；
     - B2：CUB 掩码把鸟区置黑；
     - 与 13 脚本完全一致，只多一层干预。
 
@@ -25,9 +25,7 @@
 【纪律】只评 val；test 需 --allow-test（且只评一次）。
 """
 import argparse
-import csv
 import random
-import re
 import sys
 import time
 from datetime import datetime
@@ -35,6 +33,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code"))
+from src.results import upsert_csv, probe_baselines
+from src.runtime import RunLog, read_config
+from src.eval.clip_model import load_frozen_clip
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -52,62 +53,12 @@ from src.intervene import HeadAblator                      # noqa: E402
 
 CONFIG = ROOT / "code" / "configs" / "base.yaml"
 CSV_DIR = ROOT / "code" / "results" / "csv"
-LTC_HEADS_BY_WEIGHT = {
-    "laion": [(10, 10), (11, 3), (11, 6)],   # 论文主线：官方 pred_biased_cls_heads
-    "openai": [(11, 3), (11, 9), (9, 6)],   # 参照：OpenAI 动态选头
-}
-ALL_HEADS = [(l, h) for l in range(12) for h in range(12)]
 
 
-def resolve_ltc_heads(pretrained, override):
-    if override:
-        return [tuple(int(x) for x in s.split(","))
-                for s in override.split(";") if s.strip()]
-    return LTC_HEADS_BY_WEIGHT["laion" if "laion" in (pretrained or "").lower() else "openai"]
-
-lines = []
+log = RunLog()
 
 
-def log(msg=""):
-    print(msg)
-    lines.append(str(msg))
-
-
-def read_config(path):
-    text = Path(path).read_text(encoding="utf-8")
-
-    def find(pattern, default=None):
-        m = re.search(pattern, text, re.MULTILINE)
-        return m.group(1).strip() if m else default
-
-    base = Path(path).resolve().parent
-    cfg = {
-        "data_root": (base / find(r"^\s*data_root:\s*(\S+)")).resolve(),
-        "mask_dir": (base / find(r"^\s*segmentations_dir:\s*(\S+)")).resolve(),
-        "weights_dir": (base / find(r"^\s*weights_dir:\s*(\S+)")).resolve(),
-        "results_dir": (base / find(r"^\s*results_dir:\s*(\S+)")).resolve(),
-        "logs_dir": (base / find(r"^\s*logs_dir:\s*(\S+)")).resolve(),
-        "figures_dir": (base / find(r"^\s*figures_dir:\s*(\S+)")).resolve(),
-        "model_name": find(r"^\s*name:\s*(\S+)", "ViT-B-16"),
-        "image_size": int(find(r"^\s*image_size:\s*(\d+)", "224")),
-        "batch_size": int(find(r"^\s*batch_size:\s*(\d+)", "32")),
-        "device": find(r"^\s*device:\s*(\S+)", "auto"),
-        "seed": int(find(r"^\s*seed:\s*(\d+)", "42")),
-    }
-    m = re.search(r"^\s*prompts:\s*\{([^}]+)\}", text, re.MULTILINE)
-    prompts = dict(re.findall(r'(\w+):\s*"([^"]+)"', m.group(1))) if m else {}
-    cfg["prompt_water"] = prompts.get("water", "a photo of water.")
-    cfg["prompt_land"] = prompts.get("land", "a photo of land.")
-    return cfg
-
-
-def load_top(csv_path, k=2):
-    rows = list(csv.DictReader(open(csv_path, encoding="utf-8")))
-    rows.sort(key=lambda r: int(r["rank"]))
-    return [(int(r["layer"]), int(r["head"])) for r in rows[:k]]
-
-
-def plot(rows, out_png):
+def plot(rows, out_png, source):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -117,10 +68,9 @@ def plot(rows, out_png):
         "font.sans-serif": ["Microsoft YaHei", "SimHei", "DejaVu Sans"],
         "axes.unicode_minus": False,
     })
-    methods = []
-    for r in rows:
-        if r["method"] not in methods:
-            methods.append(r["method"])
+    methods = list(dict.fromkeys(r["method"] for r in rows))
+    split = rows[0]["split"]
+    k = max(int(r["k"]) for r in rows)
     labels = {"baseline": "baseline", "water": "水面", "land": "陆地",
               "union": "并集", "ltc": "LTC(MA)", "random_seed0": "随机0",
               "random_seed1": "随机1", "random_seed2": "随机2"}
@@ -149,10 +99,8 @@ def plot(rows, out_png):
             else:
                 ax.set_ylabel("预测为水面的比例", fontsize=9)
                 ax.set_title(f"{set_name} · pred_water_rate", fontsize=10)
-    fig.suptitle("W12：6 组干预的背景识别复评（val）", fontsize=13)
-    fig.text(0.01, 0.01,
-             "B1 原图 / B2 去前景（CUB 掩码去鸟）；虚线=随机 50%。k=2，union 与 LTC 同集合。"
-             "来源：bg_probe_intervene.csv",
+    fig.suptitle(f"背景识别复评（{split}，k={k}）", fontsize=13)
+    fig.text(0.01, 0.01, f"B1 原图，B2 去前景，虚线为随机水平 50%。数据来源 {source}",
              fontsize=7, color="0.35", va="bottom")
     fig.tight_layout(rect=(0, 0.03, 1, 0.95))
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -180,7 +128,6 @@ def main():
     t_all = time.time()
     cfg = read_config(args.config)
     suffix = f"_{args.tag}" if args.tag else ""
-    ltc_heads = resolve_ltc_heads(args.pretrained, args.ltc_heads)
     run_id = (f"{datetime.now():%Y%m%d}_bg_probe_intervene_{args.split}"
               f"_k{args.k}_seed{cfg['seed']}{suffix}")
 
@@ -190,33 +137,17 @@ def main():
     log(f"[0] run_id = {run_id} | split={args.split} | k={args.k}")
     log(f"    提示：water={cfg['prompt_water']!r} | land={cfg['prompt_land']!r}")
 
-    import open_clip
-    from open_clip.transform import image_transform
 
     torch.manual_seed(cfg["seed"])
     random.seed(cfg["seed"])
     use_cuda = torch.cuda.is_available() and cfg["device"] in ("auto", "cuda")
     device = torch.device("cuda" if use_cuda else "cpu")
-    if args.pretrained == "openai":
-        model = open_clip.load_openai_model(
-            cfg["model_name"], cache_dir=str(cfg["weights_dir"]),
-            device=str(device), precision="fp32")
-    else:
-        model, _, _ = open_clip.create_model_and_transforms(
-            cfg["model_name"], pretrained=args.pretrained,
-            device=str(device), precision="fp32")
-    model.eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
+    model, pre, tokenizer = load_frozen_clip(cfg, args.pretrained, device)
     torch.cuda.empty_cache()
 
-    tokenizer = open_clip.get_tokenizer(cfg["model_name"])
     bg_embed, prompts = build_text_embeddings(
         model, tokenizer, device=device,
         prompts=[cfg["prompt_water"], cfg["prompt_land"]])
-    pre = image_transform(cfg["image_size"], is_train=False,
-                          mean=open_clip.OPENAI_DATASET_MEAN,
-                          std=open_clip.OPENAI_DATASET_STD)
     log(f"[1] 模型 {cfg['model_name']} | 背景文本向量 {prompts} → {tuple(bg_embed.shape)}")
 
     ds_b1 = WaterbirdsDataset(data_root=cfg["data_root"], split=args.split, transform=pre)
@@ -231,20 +162,10 @@ def main():
         raise SystemExit(f"缺少均值缓存 {cache}，先跑 21_ablation_smoke.py")
     means = torch.from_numpy(np.load(cache)["means"])
 
-    water = load_top(CSV_DIR / f"head_scores_bg_water{suffix}.csv", args.k)
-    land = load_top(CSV_DIR / f"head_scores_bg_land{suffix}.csv", args.k)
-    union = []
-    for i in range(args.k):
-        for lst in (water, land):
-            if i < len(lst) and lst[i] not in union:
-                union.append(lst[i])
-    union = union[:args.k]
-    ltc = ltc_heads[:args.k]
-    groups = {"baseline": [], "water": water, "land": land,
-              "union": union, "ltc": ltc}
-    pool = [h for h in ALL_HEADS if h not in set(water + land)]
-    for seed in args.random_seeds:
-        groups[f"random_seed{seed}"] = random.Random(seed).sample(pool, args.k)
+    from src.intervene.select_heads import probe_groups
+
+    groups = probe_groups(CSV_DIR, suffix, args.pretrained, args.ltc_heads,
+                          args.k, args.random_seeds)
 
     log("[3] 头集合：")
     for name, heads in groups.items():
@@ -285,14 +206,7 @@ def main():
 
     # 与原基线对照
     log("\n[4] 与原基线（bg_probe.csv，无干预）对照")
-    orig_path = CSV_DIR / "bg_probe.csv"
-    orig = {}
-    if orig_path.exists():
-        with open(orig_path, newline="", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                if r["split"] == args.split and r["set"] in ("original", "foreground_removed") \
-                        and (not args.tag or args.tag in r.get("run_id", "")):
-                    orig["B1 原图" if r["set"] == "original" else "B2 去前景"] = r
+    orig = probe_baselines(CSV_DIR / "bg_probe.csv", args.split, args.tag, cfg)
     for r in rows_out:
         if r["method"] != "baseline":
             continue
@@ -302,25 +216,17 @@ def main():
                 f"| 差={float(r['bg_acc']) - float(o['bg_acc']):+.2e}")
 
     csv_path = CSV_DIR / f"bg_probe_intervene{suffix}.csv"
-    old = []
-    if csv_path.exists():
-        with open(csv_path, newline="", encoding="utf-8") as f:
-            old = [r for r in csv.DictReader(f) if r.get("run_id") != run_id]
-    old.extend(rows_out)
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows_out[0].keys()))
-        w.writeheader()
-        w.writerows(old)
+    upsert_csv(csv_path, rows_out)
     log(f"\n[5] CSV → {csv_path.relative_to(ROOT)}（{len(rows_out)} 行）")
 
     png = cfg["figures_dir"] / "w12" / f"bg_probe_intervene{suffix}.png"
-    plot(rows_out, png)
+    plot(rows_out, png, csv_path.name)
     log(f"    图   → {png.relative_to(ROOT)}")
 
     log_path = cfg["logs_dir"] / f"bg_probe_intervene_{run_id}.txt"
     cfg["logs_dir"].mkdir(parents=True, exist_ok=True)
     log(f"总耗时 {time.time() - t_all:.1f}s | 日志 → {log_path.relative_to(ROOT)}")
-    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log_path.write_text("\n".join(log.lines) + "\n", encoding="utf-8")
 
     log("\n[6] 结论（复评）")
     for set_name in ("B1 原图", "B2 去前景"):

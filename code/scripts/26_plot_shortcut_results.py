@@ -11,7 +11,6 @@
     code/results/figures/w7/head_overlap.png
 """
 import csv
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,10 +113,10 @@ def plot_head_overlap():
     for l_, h_ in inter:
         ax.scatter(h_, l_, s=420, marker="*", color="#111111", zorder=4)
     for l_, h_ in w:
-        ax.text(h_, l_ - 0.30, f"W", ha="center", va="bottom",
+        ax.text(h_, l_ - 0.30, "W", ha="center", va="bottom",
                 fontsize=6.5, color=C_WATER)
     for l_, h_ in l:
-        ax.text(h_, l_ + 0.30, f"L", ha="center", va="top",
+        ax.text(h_, l_ + 0.30, "L", ha="center", va="top",
                 fontsize=6.5, color=C_LAND)
     ax.set_xlim(-0.6, 11.6)
     ax.set_ylim(11.6, -0.6)

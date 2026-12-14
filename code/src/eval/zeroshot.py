@@ -23,7 +23,6 @@
 
 本模块不做：模型加载（见 scripts/04_eval_baseline.py）、结果落盘（调用方可自行写 CSV）。
 """
-from pathlib import Path
 
 import torch
 from torch.utils.data import DataLoader

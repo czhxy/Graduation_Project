@@ -14,18 +14,19 @@
 用法：
     F:\\python\\python.exe tools/gen_head_docs.py
 """
-import csv
 import sys
 from pathlib import Path
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "code"))
+from src.results import read_csv
 import docx_kit as K
+from report_style import h1 as heading, h2 as subheading
 
-CSV = ROOT / "code" / "results" / "csv"
 FIG = ROOT / "paper" / "03_图表"
 OUT_A = ROOT / "paper" / "00_开题" / "选头指标说明_2026-12-06.docx"
 OUT_B = ROOT / "paper" / "00_开题" / "选头结果与对比_2026-12-06.docx"
@@ -57,41 +58,9 @@ def subtitle(doc, text):
     p.paragraph_format.space_after = Pt(14)
 
 
-def heading(doc, text):
-    p = doc.add_paragraph()
-    r = p.add_run(text)
-    r.font.size = Pt(17)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(14)
-    p.paragraph_format.space_after = Pt(6)
-
-
-def subheading(doc, text):
-    p = doc.add_paragraph()
-    r = p.add_run(text)
-    r.font.size = Pt(13.5)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(10)
-    p.paragraph_format.space_after = Pt(4)
-
-
-def fig(doc, path, caption, width):
-    para = doc.add_paragraph()
-    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    para.add_run().add_picture(str(path), width=Cm(width))
-    K.caption(doc, caption)
-
-
 def read_detail():
-    with open(CSV / "head_metric_detail_laion.csv", "r",
-              encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))
-    d = {}
-    for r in rows:
-        d[(r["head"], r["metric"], r["direction"])] = r
-    return d
+    return {(r["head"], r["metric"], r["direction"]): r
+            for r in read_csv("head_metric_detail_laion.csv")}
 
 
 def jaccard(a, b):
@@ -176,7 +145,7 @@ def doc_a(detail):
                   "取到它，最终并集为 L11H6 / L0H10 / L10H10。", size=11)
     K.bullet(doc, "**第 6 步（交叉检查）**：LTC 官方 3 头也包含 L11H6；它在负组对比分下"
                   "水面排第 3（σ=+0.008591），说明两套指标都认可它。", size=11)
-    fig(doc, FIG / "fig_head_selection_flow.png",
+    K.figure(doc, FIG / "fig_head_selection_flow.png",
         "图 1　背景方向分的选头流程（以 L11H6 为例）", width=16.0)
     K.p(doc, "把 6 个用到的头放在一起看，可以更直观地看到两套指标的区别：")
     rows = []
@@ -192,7 +161,7 @@ def doc_a(detail):
              "所以不会被“纯背景方向”选中；它在水面负组的 LTC rank 对比里却排第 1。"
              "这说明两套指标问的不是同一个问题：一个问“对背景概念的净贡献”，"
              "一个问“在判错负组里是否最支持预测类”。")
-    fig(doc, ROOT / "code" / "results" / "figures" / "w7" / "head_metric_detail_laion.png",
+    K.figure(doc, ROOT / "code" / "results" / "figures" / "w7" / "head_metric_detail_laion.png",
         "图 2　6 个被选头的背景方向分与负组对比分逐头明细", width=13.2)
 
     heading(doc, "5、口径与边界")
@@ -263,7 +232,7 @@ def doc_b(detail):
     K.p(doc, "可以看到：LTC 的 L11H3 在水面背景分下 rank 137、陆地 rank 142，"
              "在负组 σ 下水面 rank 1；L10H10 在水面方向与负组对比分下都靠前（陆地背景分 rank 132）；L11H6 在背景方向分下"
              "水面 rank 1、陆地 rank 2。两套指标的重合是部分的，不是一一对应。")
-    fig(doc, FIG / "fig_head_sets_overlap.png",
+    K.figure(doc, FIG / "fig_head_sets_overlap.png",
         "图 1　水面/陆地/并集/LTC 四个头集合的成员关系与两两 Jaccard", width=16.0)
 
     heading(doc, "3、重合与对比")
@@ -303,7 +272,7 @@ def doc_b(detail):
              "（img_id 238，组 3），加载 LAION ViT-B/16，提取 L11H6 的逐 token 输出。"
              "ViT-B/16 把 224×224 图像切成 14×14=196 个 patch，加 1 个 CLS 共 **197 个 "
              "token**；每个头 64 维，所以该头的输出是一个 **197×64** 的矩阵。")
-    fig(doc, FIG / "fig_head_L11H6_197x64.png",
+    K.figure(doc, FIG / "fig_head_L11H6_197x64.png",
         "图 2　L11H6 在单张图上的 197×64 头输出、逐 token 模长与原图", width=16.0)
     K.p(doc, "这张图的读法：行是 197 个 query token（第 0 行 CLS，第 1–196 行是 patch），"
              "列是 64 个头维度；颜色是每个 token 经过该头后的 64 维输出值。"

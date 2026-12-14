@@ -6,7 +6,6 @@
 篇幅控制：正文（含封面、图表）目标 10~14 页，因此每节只保留“可执行”的内容。
 """
 import os
-import re
 import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -645,33 +644,36 @@ K.num(doc, 2, "用 Zotero“查找重复条目”清一遍库，并随机抽 5 �
 K.num(doc, 3, "导出 PDF 打印一份，纸质稿读一遍——屏幕上看不出的格式问题，纸上很明显。")
 
 # ------------------------------------------------------------------ 保存 + 自检
-K.save(doc, OUT)
 
-from docx import Document                      # noqa: E402
 
-chk = Document(OUT)
-n_par = len(chk.paragraphs)
-n_tab = len(chk.tables)
-h1s = []
-for para in chk.paragraphs:
-    if para.runs and para.runs[0].font.size is not None and para.runs[0].font.size.pt >= 17:
-        if para.text.strip():
-            h1s.append(para.text.strip())
+if __name__ == "__main__":
+    K.save(doc, OUT)
 
-empty_tables = [i for i, t in enumerate(chk.tables)
-                if len(t.rows) == 0 or all(not c.text.strip() for r in t.rows for c in r.cells)]
+    from docx import Document                      # noqa: E402
 
-print("=" * 60)
-print("输出文件：", OUT)
-print("文件大小：", os.path.getsize(OUT), "bytes")
-print("段落总数：", n_par)
-print("表格总数：", n_tab)
-print("空表数量：", len(empty_tables))
-print("一级标题（共 %d 个）：" % len(h1s))
-for h in h1s:
-    print("  -", h)
+    chk = Document(OUT)
+    n_par = len(chk.paragraphs)
+    n_tab = len(chk.tables)
+    h1s = []
+    for para in chk.paragraphs:
+        if para.runs and para.runs[0].font.size is not None and para.runs[0].font.size.pt >= 17:
+            if para.text.strip():
+                h1s.append(para.text.strip())
 
-assert n_par > 80, f"段落数不足：{n_par}"
-assert n_tab >= 4, f"表格数不足：{n_tab}"
-assert not empty_tables, f"存在空表：{empty_tables}"
-print("自检通过：段落数 > 80，表格数 >= 4，无空表。")
+    empty_tables = [i for i, t in enumerate(chk.tables)
+                    if len(t.rows) == 0 or all(not c.text.strip() for r in t.rows for c in r.cells)]
+
+    print("=" * 60)
+    print("输出文件：", OUT)
+    print("文件大小：", os.path.getsize(OUT), "bytes")
+    print("段落总数：", n_par)
+    print("表格总数：", n_tab)
+    print("空表数量：", len(empty_tables))
+    print("一级标题（共 %d 个）：" % len(h1s))
+    for h in h1s:
+        print("  -", h)
+
+    assert n_par > 80, f"段落数不足：{n_par}"
+    assert n_tab >= 4, f"表格数不足：{n_tab}"
+    assert not empty_tables, f"存在空表：{empty_tables}"
+    print("自检通过：段落数 > 80，表格数 >= 4，无空表。")

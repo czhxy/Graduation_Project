@@ -20,7 +20,6 @@
 import argparse
 import csv
 import hashlib
-import sys
 import time
 from datetime import datetime
 from pathlib import Path

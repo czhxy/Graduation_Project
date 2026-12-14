@@ -32,12 +32,15 @@ import numpy as np
 import sys
 from pathlib import Path
 
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "code"))
+
+
 sys.path.insert(0, str(ROOT / "tools"))
 import docx_kit as K
+from report_style import title, h1, h2, pct, pp
+from w05_data import load_data, rnd_ma, rnd_maki, supp_random, supp_row
 
 CSV = ROOT / "code" / "results" / "csv"
 FIG = ROOT / "paper" / "03_图表"
@@ -50,113 +53,13 @@ VERSIONS = {
 }
 
 
-# ---------------------------------------------------------------- 数据
-def read_csv(name):
-    with open(CSV / name, "r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def pct(x):
-    return f"{float(x) * 100:.2f}%"
-
-
-def pp(x):
-    return f"{float(x) * 100:+.2f}pp"
-
-
 def load_tensor_slices():
     """L11H6 的 197×64 头输出 o，以及 train 均值 m（只读已有 CSV/NPZ）。"""
-    rows = list(csv.reader(open(CSV / "head_L11H6_tokens_x_channels.csv", encoding="utf-8-sig")))
+    with (CSV / "head_L11H6_tokens_x_channels.csv").open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
     o = np.array([[float(x) for x in r[1:]] for r in rows[1:]])
     m = np.load(ROOT / "code" / "results" / "cache" / "head_means_train_seed42_laion.npz")["means"][11, 6]
     return o, m
-
-
-def load_data():
-    d = {}
-    for split, name in (("val", "shortcut_sets_val_laion_maki.csv"),
-                        ("test", "shortcut_sets_test_laion_maki.csv")):
-        d[f"maki_{split}"] = {r["method"]: r for r in read_csv(name)}
-    for split, name in (("val", "shortcut_sets_val_laion.csv"),
-                        ("test", "shortcut_sets_test_laion.csv")):
-        m = {}
-        for r in read_csv(name):
-            if r["k"] == "3":
-                key = "union" if r["method"] == "union_alternate" else r["method"]
-                m[key] = r
-        m["baseline"] = d[f"maki_{split}"]["baseline"]
-        d[f"ma_{split}"] = m
-    d["swap"] = {(r["split"], r["direction"], r["method"]): r
-                 for r in read_csv("swap_score_intervene_laion.csv")}
-    d["bg"] = {(r["split"], r["method"], r["set_name"]): r
-               for r in read_csv("bg_probe_intervene_laion.csv")}
-    d["b3"] = {r["method"]: r for r in read_csv("b3_independent_scenes_laion.csv")}
-    d["supp"] = read_csv("supplementary_contrast_val_laion.csv")
-    return d
-
-
-def rnd_maki(d, split):
-    o = [float(d[f"maki_{split}"][f"MA+KI-random_seed{s}"]["overall"]) for s in range(3)]
-    w = [float(d[f"maki_{split}"][f"MA+KI-random_seed{s}"]["wga"]) for s in range(3)]
-    return statistics.mean(o), statistics.stdev(o), statistics.mean(w), statistics.stdev(w)
-
-
-def rnd_ma(d, split):
-    o = [float(d[f"ma_{split}"][f"random_seed{s}"]["overall"]) for s in range(3)]
-    w = [float(d[f"ma_{split}"][f"random_seed{s}"]["wga"]) for s in range(3)]
-    return statistics.mean(o), statistics.mean(w)
-
-
-def supp_row(d, method, k):
-    for r in d["supp"]:
-        if r["method"] == method and r["k"] == str(k):
-            return r
-    raise KeyError((method, k))
-
-
-def supp_random(d, k):
-    o = [float(supp_row(d, f"MA+KI-random_seed{s}_k{k}", k)["overall"]) for s in range(3)]
-    w = [float(supp_row(d, f"MA+KI-random_seed{s}_k{k}", k)["wga"]) for s in range(3)]
-    return statistics.mean(o), statistics.stdev(o), statistics.mean(w), statistics.stdev(w)
-
-
-# ---------------------------------------------------------------- 版式
-def title(doc, text):
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(text)
-    r.font.size = Pt(22)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(8)
-
-
-def h1(doc, text):
-    p = doc.add_paragraph()
-    r = p.add_run(text)
-    r.font.size = Pt(17)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(14)
-    p.paragraph_format.space_after = Pt(6)
-
-
-def fig(doc, path, caption, width):
-    para = doc.add_paragraph()
-    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    para.add_run().add_picture(str(path), width=Cm(width))
-    K.caption(doc, caption)
-
-
-def h2(doc, text):
-    p = doc.add_paragraph()
-    r = p.add_run(text)
-    r.font.size = Pt(13.5)
-    r.bold = True
-    r.font.color.rgb = RGBColor(0, 0, 0)
-    p.paragraph_format.space_before = Pt(10)
-    p.paragraph_format.space_after = Pt(4)
 
 
 def formula(doc, text):
@@ -196,7 +99,7 @@ def build(version):
              ["单头注意力 A", "197×197", "第 0 行是 CLS 对 197 个 key 的权重"],
              ["单头输出 o", "197×64", "o = A·V；每 token 一个 64 维向量"]],
             widths=[3.4, 4.8, 7.2], font_size=9)
-    fig(doc, FIG / "fig_head_L11H6_197x64.png",
+    K.figure(doc, FIG / "fig_head_L11H6_197x64.png",
         "图 1　单个注意力头的具体形态：LAION ViT-B/16 · L11H6 · 197 token × 64 维（真实数值）", 12.5)
     K.p(doc, "以 L11H6 在组 3（陆鸟·水面）第 1 张图为例：头输出 o 的形状为 197×64，"
              "均值 −0.0427、标准差 0.6262、最小值 −2.0769、最大值 +1.9383；"
@@ -237,7 +140,7 @@ def build(version):
                              f"{m_head[i, c]:+.4f}", f"{o_head[i, c] - m_head[i, c]:+.4f}"])
     K.table(doc, ["位置", "替换前 o", "均值 m", "替换后 o′", "差值 o−m"],
             rep_rows, widths=[3.8, 3.0, 3.0, 3.0, 3.0], font_size=8.5)
-    fig(doc, FIG / "fig_head_replacement_L11H6.png",
+    K.figure(doc, FIG / "fig_head_replacement_L11H6.png",
         "图 2　mean ablation 演示：原头输出、train 均值、被替换掉的部分，以及 CLS 行替换前后对比", 13.0)
     K.p(doc, "口径提醒：本图演示的是前向中间激活口径（train 均值，197×64）。论文主表采用 LTC 官方 PRS 实现："
              "在 512 维贡献 c_{l,h} 上，把选中头替换为评测 split（val/test）上的均值（官方 ablate 的 mean 操作）。"
@@ -319,7 +222,7 @@ def build(version):
              "L0H10 在陆地方向同理：−0.001805 − (−0.003583) = +0.001778，排第 1。"
              "注意 L11H3：它对水面概念的贡献很高（0.009005），但对鸟概念更高（0.011248），相减为负，"
              "所以不会被背景方向分选中；它会在 LTC 的负组 rank 对比里排第 1。")
-    fig(doc, FIG / "fig_head_selection_flow.png",
+    K.figure(doc, FIG / "fig_head_selection_flow.png",
         "图 3　背景方向分选头流程（L11H6 为例：输入→PRS→投影→相减→144 头排序）", 13.0)
     if level >= 3:
         K.table(doc, ["头", "水面 score", "水面排名", "陆地 score", "陆地排名", "被哪些集合使用"],
@@ -331,7 +234,7 @@ def build(version):
                  ["L11H3", "−0.002243", "137", "−0.007894", "142", "LTC（官方固定）"]],
                 widths=[2.0, 2.4, 2.0, 2.4, 2.0, 4.6], font_size=8.5)
     if level >= 3:
-        fig(doc, FW / "w7" / "head_metric_detail_laion.png",
+        K.figure(doc, FW / "w7" / "head_metric_detail_laion.png",
             "图 4　逐头指标明细：上排背景方向分的两个输入项与差值；下排负组对比分的判错/判对均值", 13.5)
         K.p(doc, "负组对比分（指标 B）的连续版：score_cont = mean(diff | 判错) − mean(diff | 判对)，"
                  "diff_{l,h} = <c_{l,h},u_ŷ> − <c_{l,h},u_other>；LTC rank 版见 1.3。"
@@ -354,7 +257,7 @@ def build(version):
              "但它在 LTC 的负组 rank 对比里是水面负组第 1（score_ltc=0.141935），所以被官方头集合保留。"
              "这正说明两套指标问的不是同一个问题：一个问“净背景贡献”，一个问“判错样本里是否最支持预测类”。")
     if level >= 2:
-        fig(doc, FIG / "fig_head_sets_overlap.png",
+        K.figure(doc, FIG / "fig_head_sets_overlap.png",
             "图 5　水面/陆地/并集/LTC 四个头集合的成员关系与两两 Jaccard 重合（LAION，train 选头）", 13.0)
     if level >= 2:
         K.p(doc, "抑制时，主表（PRS 口径）对每个选中头把 512 维贡献 c_{l,h} 替换为该头在评测 split 上的均值；"
@@ -382,10 +285,10 @@ def build(version):
                  "陆地方向 ρ≈0.096～0.100、top-3 重合 0/3。也就是说，选头有一定噪声，"
                  "后面的抑制集合用背景方向分（另一套指标）来定，并在 val 上验证。")
     if level >= 3:
-        fig(doc, FW / "w8" / "heatmap_water_laion.png",
+        K.figure(doc, FW / "w8" / "heatmap_water_laion.png",
             "图 6　水面捷径头定位：负组对比分的层×头热力图（LAION，train）", 9.5)
     if level >= 2:
-        fig(doc, FW / "w9" / "head_overlap_map_laion.png",
+        K.figure(doc, FW / "w9" / "head_overlap_map_laion.png",
             "图 7　两条捷径 top-10 头的交集与并集（LAION，train）", 8.5)
 
     # ---- 2.2 ----
@@ -465,7 +368,7 @@ def build(version):
             full, widths=[2.4, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7],
             font_size=7.5, header_bg="E7E6E6")
     if level >= 2:
-        fig(doc, FIG / "fig_w05_main_maki.png",
+        K.figure(doc, FIG / "fig_w05_main_maki.png",
             "图 8　方案B（MA+KI）的总体准确率与 WGA（val / test）", 11.5)
 
     # ---- 2.3 ----
@@ -477,7 +380,7 @@ def build(version):
                  "val/test 两方向各 40 张，共 160 张，QC 160/160 通过。换景样本只用于评测，不参与选头/选 k。")
     else:
         K.p(doc, "换景：CUB 掩码保留鸟像素，donor 先去鸟（LaMa inpaint）再只取背景贴回；前景 maxdiff=0，160/160 QC 通过；只用于评测。")
-    fig(doc, FIG / "fig_swap_examples.png",
+    K.figure(doc, FIG / "fig_swap_examples.png",
         "图 9　同前景换景样例：原图 / 供体原图（未去鸟）/ 供体背景（去鸟后）/ 换景结果（前景 maxdiff=0）", 15.5)
     K.p(doc, "图 9 第 1 列是源图，第 2 列是未去鸟的供体原图，第 3 列是 LaMa 去鸟后的供体背景，"
              "第 4 列是换景结果；第 2→3 列可直接看出鸟被修补掉，第 3→4 列可看出只替换了背景。")
@@ -501,12 +404,12 @@ def build(version):
         K.p(doc, "to_water：val 翻转 42.5%→32.5%/22.5%，swap acc 57.5%→67.5%/77.5%；test 25%→17.5%/15%。"
                  "to_land 代价较大（val 50% 翻转、swap acc 50%）。")
 
-    K.p(doc, "背景识别复评：B1 原图与 B2 去前景两种 Waterbirds 口径，val 基线 77.98%/75.48%，"
-             "union 76.15%/73.89%（−1.83pp/−1.59pp），LTC 67.39%/65.14%（−10.59pp/−10.34pp）；"
-             "test 基线 78.08%/75.25%，union 76.49%/74.46%（−1.59pp/−0.79pp），LTC 67.66%/65.90%。"
+    K.p(doc, "背景识别复评：B1 原图与 B2 去前景两种 Waterbirds 口径，val 基线 73.06%/69.47%，"
+             "union 70.64%/67.97%（−2.42pp/−1.50pp），LTC 61.88%/60.72%（−11.18pp/−8.75pp）；"
+             "test 基线 73.14%/70.07%，union 70.62%/68.90%（−2.52pp/−1.17pp），LTC 60.27%/59.70%。"
              "并集对通用背景识别的损伤明显小于 LTC。B3 独立场景见 2.4。")
     if level >= 2:
-        fig(doc, FIG / "fig_w05_swap_bg.png",
+        K.figure(doc, FIG / "fig_w05_swap_bg.png",
             "图 10　抑制后的换景翻转率与背景识别准确率（LAION，k=3）", 11.5)
 
     # ---- 2.4 ----
@@ -519,9 +422,9 @@ def build(version):
              "海面类略高（7.79%），与部分海面图有船/海岸一致。B3 是“独立场景级背景”，不是像素级纯背景。")
     if level >= 2:
         K.p(doc, "评测口径：冻结 LAION CLIP，用前向 mean ablation 抑制 k=3 个背景头，只做水面/陆地场景二分类；"
-                 "提示词与 B1/B2 完全一致（a photo of water. / a photo of land.）。"
+                 "提示词与 B1/B2 完全一致（A photo of water / A photo of land）。"
                  "这是 B1/B2 同口径的补充诊断，不是 PRS 主表口径，不与 table_main_results 混表。")
-    fig(doc, FIG / "fig_b3_samples.png",
+    K.figure(doc, FIG / "fig_b3_samples.png",
         "图 11　B3 典型场景样例：sea（水）与 forest/glacier/mountain（陆）", 12.5)
     b3_rows = []
     for key, lab in (("baseline", "Baseline"), ("water", "水面 water-only"),
@@ -535,12 +438,12 @@ def build(version):
                     pp(statistics.mean(ro) - float(d["b3"]["baseline"]["bg_acc"]))])
     K.table(doc, ["方法", "整体背景", "水面背景", "陆地背景", "整体 Δ"],
             b3_rows, widths=[4.0, 3.0, 3.0, 3.0, 3.0], font_size=9, header_bg="E7E6E6")
-    K.p(doc, "结果：基线整体背景 88.73%。抑制后 union 85.69%（−3.04pp）、water 85.59%（−3.14pp）、"
-             "land 85.78%（−2.94pp）、LTC 83.63%（−5.10pp）；随机对照 88.53%（−0.20pp）几乎不掉。"
-             "下降集中在陆地背景（85.88%→76.86%，−9.02pp），水面背景不降反升（91.57%→94.51%）。"
+    K.p(doc, "结果：基线整体背景 86.96%。抑制后 union 85.49%（−1.47pp）、water 85.29%（−1.67pp）、"
+             "land 85.49%（−1.47pp）、LTC 83.04%（−3.92pp）；随机对照 86.99%（+0.03pp）几乎不掉。"
+             "下降集中在陆地背景（83.73%→77.25%，−6.48pp），水面背景不降反升（90.20%→93.73%）。"
              "结论：抑制背景头确实损伤通用背景识别，但主要是陆地背景的代价；随机压头不产生这一代价。")
     if level >= 2:
-        fig(doc, FIG / "fig_b3_independent_scenes.png",
+        K.figure(doc, FIG / "fig_b3_independent_scenes.png",
             "图 12　B3 独立场景：抑制背景头前后的场景分类准确率", 11.0)
 
     # =================================================================
@@ -577,7 +480,7 @@ def build(version):
              "LTC 3 头仍最高（75.32）。LTC 2→3 头的 MA+KI WGA 为 72.96→75.32（+2.36pp），"
              "说明官方第 3 头 (11,6) 有贡献。union k=3 的 MA-only 70.68 → MA+KI 74.03（+3.35pp）。")
     if level >= 2:
-        fig(doc, FIG / "fig_supplementary_contrast_val.png",
+        K.figure(doc, FIG / "fig_supplementary_contrast_val.png",
             "图 A1　k 扫描与 LTC 2/3 头对比（LAION，val，MA+KI）", 12.5)
 
     if level >= 3:

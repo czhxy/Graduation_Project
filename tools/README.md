@@ -1,7 +1,6 @@
 # tools/ —— 文档生成与校验工具
 
-> `docs/` 里的 6 份 Word + 1 份 Excel 是**由脚本生成**的，不是手改的。
-> 想改内容就改这里，然后重新生成；**不要直接编辑 `docs/*.docx`**，否则下次重生成会被覆盖。
+00–05 号 Word 和 06 号追踪表由计划脚本生成。任务书、开题稿和周报各自独立。重新生成会覆盖同名文件，尤其要保留追踪表中手填的进度。
 
 ## 文件说明
 
@@ -16,21 +15,27 @@
 | `check_xlsx.py` | 检查 xlsx 公式重算后的缓存值（配合 LibreOffice recalculate 用） |
 | `read_task.py` | 重新读取任务书原文（含表格），改题或核对要求时用 |
 
-## 依赖
+## 周报与历史稿
 
-```bash
-# 本机已有 Python 3.12 即可，不需要 conda 环境
-python -m pip install python-docx openpyxl
-```
+- 两版 W05 保留各自的文字和输出文件。共享数据读取和三种子汇总见 [w05_data.py](w05_data.py)，版式见 [report_style.py](report_style.py)，插图见 [docx_kit.py](docx_kit.py)。
+- `gen_head_docs.py`、`gen_kaiti_v0.py` 和 W04、W05 生成器用于复现对应阶段的稿件。旧稿中手写的实验数字可能已过期，定稿请按[正式批次](../code/README.md)核对。
 
-## 一条命令重新生成全部文档
+## 从项目根目录执行
+
+本机文档环境使用 python-docx 和 openpyxl。先运行只读检查，最后一项默认读取 06 号追踪表。
 
 ```powershell
-cd tools
-$py = "python"      # 换成你的 python 路径
-python gen_doc00.py; python gen_doc01.py; python gen_doc02.py
-python gen_doc03.py; python gen_doc04.py; python gen_doc05.py
-python gen_xlsx06.py
+$py = "F:/python/python.exe"
+& $py tools/verify_docs.py
+& $py tools/audit.py
+& $py tools/check_xlsx.py
+```
+
+以下命令仅用于重建计划文档，执行前请备份手填内容。
+
+```powershell
+0..5 | ForEach-Object { & $py "tools/gen_doc0$_.py" }
+& $py tools/gen_xlsx06.py
 ```
 
 ## 改内容的正确姿势
@@ -41,13 +46,6 @@ python gen_xlsx06.py
 | 某份文档的某段文字 | 对应 `gen_docXX.py` 里那段字符串 |
 | 排版样式（字体/行距/表格底色） | `docx_kit.py` |
 | Excel 的列、公式、条件格式 | `gen_xlsx06.py` |
-
-改完务必跑一次：
-
-```bash
-python verify_docs.py
-python audit.py
-```
 
 ## 坑（都踩过）
 

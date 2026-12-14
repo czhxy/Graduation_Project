@@ -18,10 +18,8 @@
 
 import csv
 import pickle
-import sys
 from pathlib import Path
 
-import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,7 +72,6 @@ def main():
 
         act = attns.sum(dim=(1, 2)) + mlps.sum(dim=1)       # (N,512)
         logits = (act @ classifier).float()                 # (N,2)
-        prob = torch.softmax(logits, dim=1)
         pred = torch.argmax(logits, dim=1)
         s_land, s_water = logits[:, 0], logits[:, 1]
         margin = s_water - s_land
