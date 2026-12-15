@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>背景依赖与分类翻转</title><style>
+body{max-width:1040px;margin:4% auto;padding:0 3%;font:16px/1.65 system-ui;color:#183548;background:#f4f6f5}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(286px,1fr));gap:16px}
+article,table{background:white;border-radius:10px;padding:14px}img{width:100%;height:200px;object-fit:contain;background:#eef2f3}
+.good{color:#007464}.bad{color:#b63f21}h2{margin-top:2em}table{width:100%;text-align:center;font-variant-numeric:tabular-nums}
+td{padding:8px}span{display:block;height:6px}small{color:#436274}@media print{article,table{break-inside:avoid}}
+</style><small>Waterbirds　/　LAION ViT-B/16　/　验证集 1,199 张</small>
+<h1>哪些鸟跨过了分类边界？</h1>
+<p>全页分差为（水鸟得分 − 陆鸟得分）× 1,000。正值判水鸟，负值判陆鸟。图片标注真实类别和背景，点击查看原图。</p>
+<h2>01　从基线到联合三头 MA+KI</h2>
+<p>每组分别展示纠正与新增错误。按分差变化绝对值取最接近该类中位数的一张，同距取较小编号。</p><section><article><a href="../../data/raw/waterbirds/190.Red_cockaded_Woodpecker/Red_Cockaded_Woodpecker_0062_182371.jpg"><img src="../../data/raw/waterbirds/190.Red_cockaded_Woodpecker/Red_Cockaded_Woodpecker_0062_182371.jpg" alt="样本 11173"></a>
+        <p><strong class="good">纠正</strong>　陆鸟 · 水面　#11173</p>
+        <b>+10.222 → -27.303</b>　变化 -37.525</article><article><a href="../../data/raw/waterbirds/010.Red_winged_Blackbird/Red_Winged_Blackbird_0075_4953.jpg"><img src="../../data/raw/waterbirds/010.Red_winged_Blackbird/Red_Winged_Blackbird_0075_4953.jpg" alt="样本 490"></a>
+        <p><strong class="bad">新增错误</strong>　陆鸟 · 水面　#490</p>
+        <b>-4.180 → +16.642</b>　变化 +20.822</article><article><a href="../../data/raw/waterbirds/089.Hooded_Merganser/Hooded_Merganser_0057_796742.jpg"><img src="../../data/raw/waterbirds/089.Hooded_Merganser/Hooded_Merganser_0057_796742.jpg" alt="样本 5159"></a>
+        <p><strong class="good">纠正</strong>　水鸟 · 陆地　#5159</p>
+        <b>-29.433 → +18.111</b>　变化 +47.544</article><article><a href="../../data/raw/waterbirds/071.Long_tailed_Jaeger/Long_Tailed_Jaeger_0009_797070.jpg"><img src="../../data/raw/waterbirds/071.Long_tailed_Jaeger/Long_Tailed_Jaeger_0009_797070.jpg" alt="样本 4097"></a>
+        <p><strong class="bad">新增错误</strong>　水鸟 · 陆地　#4097</p>
+        <b>+6.392 → -2.907</b>　变化 -9.299</article><article><a href="../../data/raw/waterbirds/035.Purple_Finch/Purple_Finch_0114_27837.jpg"><img src="../../data/raw/waterbirds/035.Purple_Finch/Purple_Finch_0114_27837.jpg" alt="样本 1955"></a>
+        <p><strong class="good">纠正</strong>　陆鸟 · 陆地　#1955</p>
+        <b>+10.518 → -16.122</b>　变化 -26.640</article><article><a href="../../data/raw/waterbirds/118.House_Sparrow/House_Sparrow_0080_111099.jpg"><img src="../../data/raw/waterbirds/118.House_Sparrow/House_Sparrow_0080_111099.jpg" alt="样本 6874"></a>
+        <p><strong class="bad">新增错误</strong>　陆鸟 · 陆地　#6874</p>
+        <b>-18.658 → +15.711</b>　变化 +34.369</article><article><a href="../../data/raw/waterbirds/089.Hooded_Merganser/Hooded_Merganser_0083_796773.jpg"><img src="../../data/raw/waterbirds/089.Hooded_Merganser/Hooded_Merganser_0083_796773.jpg" alt="样本 5173"></a>
+        <p><strong class="good">纠正</strong>　水鸟 · 水面　#5173</p>
+        <b>-1.235 → +45.517</b>　变化 +46.752</article><article><a href="../../data/raw/waterbirds/006.Least_Auklet/Least_Auklet_0016_1903.jpg"><img src="../../data/raw/waterbirds/006.Least_Auklet/Least_Auklet_0016_1903.jpg" alt="样本 287"></a>
+        <p><strong class="bad">新增错误</strong>　水鸟 · 水面　#287</p>
+        <b>+22.952 → -14.099</b>　变化 -37.052</article></section><h2>02　均值替换把分差推向哪一类？</h2>
+<p>每列为单个头完全替换后的组内平均分差变化。蓝色向右偏水鸟，橙色向左偏陆鸟。前两列为共有头，后两列是两种备选第三头。此表不含 KI。</p>
+<table><tr><th>真实组</th><th>L11H6</th><th>L10H10</th><th>L0H10</th><th>L11H3</th></tr><tr><td>陆鸟 · 水面</td><td>-2.329<span style="margin-left:26.7119135169758%;width:23.2880864830242%;background:#cf612e"></span></td><td>-4.234<span style="margin-left:7.662842156767226%;width:42.337157843232774%;background:#cf612e"></span></td><td>-0.155<span style="margin-left:48.45057087917308%;width:1.5494291208269244%;background:#cf612e"></span></td><td>-2.142<span style="margin-left:28.575720806514184%;width:21.424279193485816%;background:#cf612e"></span></td></tr><tr><td>水鸟 · 陆地</td><td>+1.618<span style="margin-left:50%;width:16.180580802247825%;background:#2475a6"></span></td><td>+4.344<span style="margin-left:50%;width:43.435298826342404%;background:#2475a6"></span></td><td>+0.106<span style="margin-left:50%;width:1.057138933696875%;background:#2475a6"></span></td><td>+1.024<span style="margin-left:50%;width:10.244872651230963%;background:#2475a6"></span></td></tr><tr><td>陆鸟 · 陆地</td><td>+3.048<span style="margin-left:50%;width:30.483150180644603%;background:#2475a6"></span></td><td>+4.086<span style="margin-left:50%;width:40.859547264203904%;background:#2475a6"></span></td><td>+0.178<span style="margin-left:50%;width:1.7799894101609879%;background:#2475a6"></span></td><td>+3.266<span style="margin-left:50%;width:32.659659487603136%;background:#2475a6"></span></td></tr><tr><td>水鸟 · 水面</td><td>-4.162<span style="margin-left:8.380459303638538%;width:41.61954069636146%;background:#cf612e"></span></td><td>-3.857<span style="margin-left:11.43467488429068%;width:38.56532511570932%;background:#cf612e"></span></td><td>-0.188<span style="margin-left:48.12165970863298%;width:1.8783402913670175%;background:#cf612e"></span></td><td>-4.986<span style="margin-left:0.14349670898645428%;width:49.856503291013546%;background:#cf612e"></span></td></tr></table><h2>03　L11H3 从 75% 加到 100%</h2>
+<p>固定共有两头和 KI。以下为全部翻转样本，其余 1,196 张预测类别不变。三个样本都从水鸟转为陆鸟。</p><section><article><a href="../../data/raw/waterbirds/013.Bobolink/Bobolink_0102_10807.jpg"><img src="../../data/raw/waterbirds/013.Bobolink/Bobolink_0102_10807.jpg" alt="样本 666"></a>
+        <p><strong class="good">纠正</strong>　陆鸟 · 陆地　#666</p>
+        <b>+0.713 → -0.621</b>　变化 -1.335</article><article><a href="../../data/raw/waterbirds/084.Red_legged_Kittiwake/Red_Legged_Kittiwake_0069_795435.jpg"><img src="../../data/raw/waterbirds/084.Red_legged_Kittiwake/Red_Legged_Kittiwake_0069_795435.jpg" alt="样本 4876"></a>
+        <p><strong class="bad">新增错误</strong>　水鸟 · 水面　#4876</p>
+        <b>+0.405 → -1.016</b>　变化 -1.421</article><article><a href="../../data/raw/waterbirds/136.Barn_Swallow/Barn_Swallow_0035_131832.jpg"><img src="../../data/raw/waterbirds/136.Barn_Swallow/Barn_Swallow_0035_131832.jpg" alt="样本 7983"></a>
+        <p><strong class="good">纠正</strong>　陆鸟 · 水面　#7983</p>
+        <b>+0.820 → -1.324</b>　变化 -2.145</article></section><p>分差来自 PRS 线性分类器，不能视为概率或像素定位证据。图片依赖本地 Waterbirds 数据目录。</p></html>
