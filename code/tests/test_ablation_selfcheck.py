@@ -37,6 +37,7 @@ class DummyAblator:
         self._debug_clean = {}
         self.debug_nonhead_unchanged = []
         self.active = {}
+        self.strengths = {}
         self.enabled = False
 
     def _accumulate(self, *args):
@@ -72,6 +73,14 @@ check("mean ablation 非目标头不变",
       bool(ablator.debug_nonhead_unchanged)
       and all(ablator.debug_nonhead_unchanged),
       f"checks={ablator.debug_nonhead_unchanged}")
+
+with torch.no_grad():
+    for alpha in (0, 0.25, 0.5, 0.75, 1):
+        ablator.strengths = {(0, 1): alpha}
+        part, _ = wrapped(x)
+        check(f"均值消融强度 {alpha}", torch.allclose(
+            part, torch.lerp(out, out_mean, alpha), atol=1e-6))
+ablator.strengths = {}
 
 # zero ablation
 ablator.active = {0: (target, None, "zero")}

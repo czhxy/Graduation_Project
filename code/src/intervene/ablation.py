@@ -98,7 +98,12 @@ class _AblatedMHA(torch.nn.Module):
             clean = o.detach().clone()
             for h in heads:
                 if op == "mean":
-                    o[:, :, h, :] = values[h].to(o.dtype)      # values[h]: (L, Dh)
+                    target = values[h].to(device=o.device, dtype=o.dtype)
+                    alpha = self.ablator.strengths.get((self.layer, h), 1.0)
+                    if alpha == 1:
+                        o[:, :, h, :] = target
+                    elif alpha != 0:
+                        o[:, :, h, :].lerp_(target, alpha)
                 elif op == "zero":
                     o[:, :, h, :] = 0.0
                 elif op == "scale":
@@ -145,6 +150,7 @@ class HeadAblator:
         self._wrapped = False
         self._orig = {}
         self.active = {}                 # layer -> (heads_tuple, values, op)
+        self.strengths = {}
         self.enabled = False             # 仅 set_ablation 后启用；关闭时直接走原模块
         self.collect_mode = False
         self._sum = None                 # (L,H,tokens,Dh) running sum
@@ -206,11 +212,15 @@ class HeadAblator:
         return self._sum / self._count                   # (L,H,L_tokens,Dh)
 
     # ------------------------------------------------------------ 设置干预
-    def set_ablation(self, heads, means, op="mean"):
+    def set_ablation(self, heads, means, op="mean", *, strengths=None):
         """heads: [(layer, head), ...]；means: (L,H,tokens,Dh) 或 {layer: (H,tokens,Dh)}。
 
         op: mean / zero / scale（scale 时 means 为标量系数，传入 float）。
         """
+        self.strengths = dict(strengths or {})
+        if self.strengths and (op != "mean" or any(
+                h not in heads or not 0 <= v <= 1 for h, v in self.strengths.items())):
+            raise ValueError("仅可给均值消融目标头指定 0 到 1 的强度")
         self.active = {}
         self.enabled = bool(heads)
         if op == "scale":

@@ -37,6 +37,18 @@ python code/run_all.py --run maki_val
 python code/scripts/29_make_result_tables.py --tag laion
 ```
 
+## 12 月 14–15 日补充实验
+
+下列独立脚本不需要测试集。先准备 LAION 权重与本地缓存。前两项详见[固定共有头及并集记录](../paper/00_开题/固定共有头与完整并集消融_2026-12-14.md)，后三项详见[词表和部分抑制记录](../paper/00_开题/词表敏感性与L11H3部分抑制_2026-12-15.md)。
+
+| 脚本（scripts/） | 环境 | 输入与用途 |
+|---|---|---|
+| 62_fixed_pair_val.py | ltc | 验证集 PRS，固定两头并枚举第三头 |
+| 63_union_metric_val.py | ltc | 训练集排名及验证集 PRS，比较交替三头与完整五头 |
+| 64_partial_b2_val.py | clipbg | 验证集去前景图和训练均值，前向 MA；--check-union 仅复核 batch=1 |
+| 65_vocab_train.py | clipbg | 训练集两类错配图，生成 vocab_train_laion.csv |
+| 66_vocab_partial_val.py | ltc | 读取 65 的词表结果和 62 的端点对照，核对验证集 MA 与 MA+KI |
+
 ## 数据与复核
 
 - [base.yaml](configs/base.yaml)提供通用配置，部分脚本有独立命令行默认值。OpenAI 和 LAION 的权重、头列表、分类器及 pkl 必须对应。
